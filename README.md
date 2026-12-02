@@ -4,7 +4,7 @@ SiPAT = **Frontend PWA di GitHub Pages** + **Backend Google Apps Script (REST AP
 
 ## A. Backend (Google Apps Script)
 1. Buka https://script.google.com → **Proyek baru**, beri nama `SiPAT`.
-2. Ganti nama `Code.gs` menjadi `Kode`, tempel isi **Kode.gs**; lalu **＋ File → Script**, beri nama `Admin`, tempel isi **Admin.gs**.
+2. Ganti nama `Code.gs` menjadi `Kode`, tempel isi **Kode.gs**; lalu **＋ File → Script** dua kali: `Admin` (isi **Admin.gs**) dan `Migrasi` (isi **Migrasi.gs**).
 3. ⚙️ **Setelan Proyek** → centang **Tampilkan file manifes "appsscript.json"** → buka `appsscript.json` → ganti seluruh isinya dengan **appsscript.json** yang diberikan.
 4. Pilih fungsi `setupAppEnvironment` → **Jalankan** → izinkan akses Drive & Sheets.
 5. Buka **Log eksekusi**: catat `admin / <password>` (hanya tampil sekali). Folder `📁 SiPAT` dan spreadsheet `🗃️ Database — SiPAT` terbuat otomatis di Drive Anda. Setup aman diulang (tidak menimpa data/rahasia).
@@ -45,6 +45,12 @@ git push -u origin main
 - Jangan membagikan spreadsheet database dan jangan menambah editor proyek Apps Script sembarangan.
 - Berkas dokumen tidak dibagikan publik; dibuka lewat API setelah login.
 
-## F. Sudah ada · Belum ada
-**Sudah:** login & peran · dashboard · daftar KP/PMK/PG · tambah usulan 2 langkah (cegah NIP ganda) · unggah PDF ≤ 1 MB · perbaikan dokumen · verifikasi (kunci, penanggung jawab, kuota, Buka Paksa) · **menu Admin: Master PD/Golongan, Periode & kuota (+ reset kuota), Persyaratan Dokumen, Manajemen User, Menu Dinamis** · sinkron otomatis · mode gelap · PWA.
-**Berikutnya:** Menu Migrasi Data · Matriks Hak Akses per tombol · ekspor Excel/PDF · log aktivitas & grafik tren · panduan instalasi interaktif.
+## F. Migrasi Data dari Aplikasi Lama (menu Admin → Migrasi Data)
+**Persiapan:** (1) Master PD/Golongan boleh dibiarkan kosong (ikut diimpor dari sheet `PD` lama). (2) Isi **Persyaratan Dokumen** baru (nama dokumen final). (3) Spreadsheet lama harus **Google Sheets** (bukan `.xlsx`): jika hanya punya Excel, unggah ke Drive → buka dengan Google Sheets → *Simpan sebagai Google Sheets*. (4) Pakai **akun Google yang sama** dengan aplikasi lama agar tautan dokumen tetap terbuka.
+**Langkah:** Sumber → *Baca* → pilih data → **Pemetaan Dokumen** (dropdown per kolom lama; hanya nama yang sama persis diterima otomatis, lainnya harus dikonfirmasi) → **Pemetaan Nilai** (mis. nama PD yang tidak cocok) → **Pindai (Dry-run)** → periksa hasil & Karantina → **Jalankan Import**.
+**Aturan:** sumber hanya dibaca · aman diulang (tidak ada data ganda) · status dibaca dari awalan kolom Alasan (kosong = *Usulan Baru*/menunggu verifikasi) · NIP bukan 18 digit atau berformat angka masuk **Karantina** (perbaiki di sumber, lalu ulangi) · duplikat NIP+Periode diambil baris terlengkap · penanggung jawab dari sheet Verifikasi* sehingga verifikator melanjutkan usulannya · password lama langsung di-hash (tidak disimpan polos) dan akun diminta ganti password · log lama tidak dibawa (tiap usulan mendapat satu catatan status terakhir).
+**Cutover:** setelah uji, hentikan input di aplikasi lama → **Jalankan Import sekali lagi** (delta: hanya memperbarui usulan yang belum diubah di SiPAT) → umumkan alamat baru → arsipkan deployment lama. Sesi login lama tidak ikut pindah (semua login ulang). Verifikator hasil import diberi wilayah `*` (semua PD); batasi di Manajemen User bila perlu. Impor 100+ akun memerlukan ±1 menit karena hash password.
+
+## G. Sudah ada · Belum ada
+**Sudah:** login & peran · dashboard · daftar KP/PMK/PG · tambah usulan 2 langkah (cegah NIP ganda) · unggah PDF ≤ 1 MB · perbaikan dokumen · verifikasi (kunci, penanggung jawab, kuota, Buka Paksa) · menu Admin (Master, Periode & kuota, Persyaratan Dokumen, User, Menu Dinamis) · **Migrasi Data** · sinkron otomatis · mode gelap · PWA.
+**Berikutnya:** Matriks Hak Akses per tombol · ekspor Excel/PDF · log aktivitas & grafik tren · panduan instalasi interaktif.

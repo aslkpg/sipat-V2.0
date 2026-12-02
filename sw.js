@@ -1,5 +1,5 @@
 // Cache aset statis (stale-while-revalidate). Panggilan ke Google Apps Script tidak pernah di-cache.
-const CACHE = 'sipat-v2', ASET = ['./', './index.html', './css/style.css', './js/config.js', './js/api.js', './js/app.js', './js/admin.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'sipat-v3', ASET = ['./', './index.html', './css/style.css', './js/config.js', './js/api.js', './js/app.js', './js/admin.js', './js/migrasi.js', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASET))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

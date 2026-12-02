@@ -9,8 +9,10 @@ const AC = {
 };
 const KEYF = { Master_PD: 'kode', Master_Golongan: 'golongan', Periode_KP: 'nama', Syarat_Dokumen: 'id', Menu_Dinamis: 'id', Users: 'username' };
 let _adm = null;
+AC.migrasi = { t: '', j: 'Migrasi Data', f: [] };
 async function refreshOpsi() { const o = await call('opsi'); if (o) S.opsi = o.data; }
 async function vAdm(c) {
+  if (c === 'migrasi') return vMigrasi();
   const cfg = AC[c]; if (!cfg) { $('#view').innerHTML = '<div class="card">Halaman tidak ditemukan.</div>'; return; }
   const r = await call('adm.list', { t: cfg.t }); if (!r) return; _adm = { c, rows: r.data.rows };
   const cols = cfg.f.filter(f => !f.pw && !(f.k === 'kode' && c === 'pd' && false)), k = KEYF[cfg.t];
