@@ -1,0 +1,50 @@
+# Panduan Instalasi SiPAT (Tahap Inti)
+
+SiPAT = **Frontend PWA di GitHub Pages** + **Backend Google Apps Script (REST API)** + **Google Sheets/Drive**.
+
+## A. Backend (Google Apps Script)
+1. Buka https://script.google.com → **Proyek baru**, beri nama `SiPAT`.
+2. Ganti nama `Code.gs` menjadi `Kode`, tempel isi **Kode.gs**; lalu **＋ File → Script**, beri nama `Admin`, tempel isi **Admin.gs**.
+3. ⚙️ **Setelan Proyek** → centang **Tampilkan file manifes "appsscript.json"** → buka `appsscript.json` → ganti seluruh isinya dengan **appsscript.json** yang diberikan.
+4. Pilih fungsi `setupAppEnvironment` → **Jalankan** → izinkan akses Drive & Sheets.
+5. Buka **Log eksekusi**: catat `admin / <password>` (hanya tampil sekali). Folder `📁 SiPAT` dan spreadsheet `🗃️ Database — SiPAT` terbuat otomatis di Drive Anda. Setup aman diulang (tidak menimpa data/rahasia).
+6. **Deploy → Deployment baru → Aplikasi web** · *Jalankan sebagai*: **Saya** · *Yang memiliki akses*: **Siapa saja** → salin URL berakhiran `/exec`.
+7. Tes: buka `URL/exec?ping` → harus tampil `{"success":true,"app":"SiPAT"...}`.
+8. Setiap mengubah kode: **Deploy → Kelola deployment → ✏️ → Versi: Versi baru → Deploy** (URL tetap).
+
+## B. Isi data awal lewat menu Admin (di aplikasi)
+Masuk sebagai `admin` → grup **Pengaturan** di sidebar. Urutan yang disarankan:
+1. **Master PD** dan **Master Golongan** (urutan = angka; makin besar makin tinggi, dipakai untuk validasi Golongan Baru ≥ Golongan Lama).
+2. **Batas Waktu & Kuota** → tambah Periode (tanggal `dd-MM-yyyy`, aktif = YA) dan atur batas perbaikan.
+3. **Persyaratan Dokumen** → tiap dokumen: Layanan, parameter (KP: Jenis KP + Golongan Baru · Gelar: Jabatan + Universitas · kosong = berlaku umum), Nama Dokumen, Wajib/Opsional.
+4. **Manajemen User** → buat akun User (wajib pilih PD), Verifikator (wilayah `*` = semua atau nama PD dipisah `;`), Admin.
+5. **Menu Dinamis** (opsional) → tautan eksternal https, tampil di Modal atau Tab Baru. Sebagian situs menolak dibuka di dalam Modal; pakai Tab Baru.
+
+> Jika sebelumnya sudah menjalankan `setupAppEnvironment` versi lama: hapus sheet `Syarat_Dokumen` (kini punya kolom `id`), lalu jalankan `setupAppEnvironment` lagi. Setup aman diulang dan tidak menimpa data lain.
+
+## C. Frontend (GitHub Pages)
+1. Ekstrak ZIP → folder **`sipat-frontend`**. **Folder inilah yang di-`git init`** (di dalamnya langsung terlihat `index.html`).
+2. Buka `js/config.js` → ganti `GANTI_DENGAN_ID_DEPLOYMENT` dengan URL `/exec` dari langkah A6, lalu simpan.
+3. Buat repository **Public** baru di GitHub, lalu dari terminal di folder `sipat-frontend`:
+```bash
+git init
+git add .
+git commit -m "SiPAT v1"
+git branch -M main
+git remote add origin https://github.com/USERNAME/NAMA-REPO.git
+git push -u origin main
+```
+4. GitHub → **Settings → Pages** → *Deploy from a branch* → `main` / `/ (root)` → Save. Situs: `https://USERNAME.github.io/NAMA-REPO/`.
+
+## D. Masuk pertama & PWA
+- Masuk `admin` + password dari log setup → menu **Profil** → **ganti password**.
+- Android/Chrome: menu ⋮ → **Pasang aplikasi** (atau tombol “Pasang aplikasi” di halaman login). iPhone: Safari → Bagikan → **Tambah ke Layar Utama**.
+
+## E. Keamanan
+- Password disimpan sebagai hash+salt; token sesi HMAC 12 jam; rahasia hanya di Script Properties. `config.js` hanya berisi URL `/exec`.
+- Jangan membagikan spreadsheet database dan jangan menambah editor proyek Apps Script sembarangan.
+- Berkas dokumen tidak dibagikan publik; dibuka lewat API setelah login.
+
+## F. Sudah ada · Belum ada
+**Sudah:** login & peran · dashboard · daftar KP/PMK/PG · tambah usulan 2 langkah (cegah NIP ganda) · unggah PDF ≤ 1 MB · perbaikan dokumen · verifikasi (kunci, penanggung jawab, kuota, Buka Paksa) · **menu Admin: Master PD/Golongan, Periode & kuota (+ reset kuota), Persyaratan Dokumen, Manajemen User, Menu Dinamis** · sinkron otomatis · mode gelap · PWA.
+**Berikutnya:** Menu Migrasi Data · Matriks Hak Akses per tombol · ekspor Excel/PDF · log aktivitas & grafik tren · panduan instalasi interaktif.
