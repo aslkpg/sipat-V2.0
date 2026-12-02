@@ -9,10 +9,12 @@ const AC = {
 };
 const KEYF = { Master_PD: 'kode', Master_Golongan: 'golongan', Periode_KP: 'nama', Syarat_Dokumen: 'id', Menu_Dinamis: 'id', Users: 'username' };
 let _adm = null;
+AC.hak = { t: '', j: 'Matriks Hak Akses', f: [] };
 AC.migrasi = { t: '', j: 'Migrasi Data', f: [] };
 async function refreshOpsi() { const o = await call('opsi'); if (o) S.opsi = o.data; }
 async function vAdm(c) {
   if (c === 'migrasi') return vMigrasi();
+  if (c === 'hak') return vHak();
   const cfg = AC[c]; if (!cfg) { $('#view').innerHTML = '<div class="card">Halaman tidak ditemukan.</div>'; return; }
   const r = await call('adm.list', { t: cfg.t }); if (!r) return; _adm = { c, rows: r.data.rows };
   const cols = cfg.f.filter(f => !f.pw && !(f.k === 'kode' && c === 'pd' && false)), k = KEYF[cfg.t];
@@ -62,4 +64,24 @@ function bukaMenu(i) {
   if (m.mode === 'Tab Baru') return void window.open(m.url, '_blank', 'noopener');
   modal(`<div class="mh"><h3>${esc(m.nama)}</h3><span><a class="link" href="${esc(m.url)}" target="_blank" rel="noopener">Buka di tab baru ↗</a> <button class="ico" onclick="tutup()">✕</button></span></div><iframe src="${esc(m.url)}" style="width:100%;height:70vh;border:1px solid var(--bd);border-radius:10px" referrerpolicy="no-referrer"></iframe><small>Jika halaman kosong, situs tujuan menolak ditampilkan di dalam aplikasi — gunakan “Buka di tab baru”.</small>`);
   $('#mbox').classList.add('lg');
+}
+
+// ---------- Matriks Hak Akses ----------
+async function vHak() {
+  const r = await call('adm.list', { t: 'Users' }); if (!r) return; const us = r.data.rows.filter(u => u.role !== 'Admin');
+  $('#view').innerHTML = `<div class="note">Admin selalu memiliki akses penuh. Matriks berlaku untuk Verifikator dan User; jika belum diatur, hak mengikuti default peran. Perubahan berlaku pada login/muat ulang berikutnya.</div>
+    <div class="tools"><select id="hu" style="min-width:320px"><option value="">Pilih user…</option>${us.map(u => `<option value="${esc(u.username)}">${esc(u.nama)} — ${esc(u.role)}${u.pd ? ' · ' + esc(u.pd) : ''}</option>`).join('')}</select></div><div id="hb"></div>`;
+  $('#hu').onchange = async e => { if (!e.target.value) return void ($('#hb').innerHTML = ''); const g = await call('hak.get', { username: e.target.value }); if (g) hakForm(e.target.value, g.data); };
+}
+function hakForm(un, d) {
+  const A = d.akses, M = [['dash', 'Dashboard'], ['KP', 'Kenaikan Pangkat'], ['PMK', 'PMK'], ['Gelar', 'Pencantuman Gelar']], T = [['tambah', 'Tambah'], ['edit', 'Edit'], ['hapus', 'Hapus'], ['ver', 'Verifikasi'], ['paksa', 'Buka Paksa'], ['log', 'Log Aktivitas']];
+  const off = k => d.role === 'Verifikator' ? ['tambah', 'edit'].indexOf(k) >= 0 : ['ver', 'paksa'].indexOf(k) >= 0;
+  $('#hb').innerHTML = `<div class="card"><b>Menu</b> <span class="b ${d.kustom ? 's1' : 's0'}">${d.kustom ? 'Pengaturan khusus' : 'Default peran'}</span><div style="margin-top:8px">${M.map(m => `<label style="display:inline-block;margin-right:16px;font-weight:400"><input type="checkbox" data-m="${m[0]}" ${A.menu.indexOf(m[0]) >= 0 ? 'checked' : ''} style="width:auto;margin-right:6px">${m[1]}</label>`).join('')}</div></div>
+    <div class="card tw" style="margin-top:16px"><b>Tombol aksi per layanan</b><table><thead><tr><th>Layanan</th>${T.map(t => `<th>${t[1]}</th>`).join('')}</tr></thead><tbody>${['KP', 'PMK', 'Gelar'].map(n => `<tr><td><b>${n}</b></td>${T.map(t => `<td><input type="checkbox" data-t="${n}|${t[0]}" ${(A.tombol[n] || []).indexOf(t[0]) >= 0 && !off(t[0]) ? 'checked' : ''} ${off(t[0]) ? 'disabled' : ''} style="width:auto"></td>`).join('')}</tr>`).join('')}</tbody></table>
+    <small class="muted">${d.role === 'Verifikator' ? 'Verifikator tidak dapat Tambah/Edit usulan.' : 'User tidak dapat Verifikasi/Buka Paksa.'}</small></div>
+    <div class="mf" style="justify-content:flex-start"><button class="btn pri" id="hs">Simpan Hak Akses</button><button class="btn" id="hr">Reset Default per Role</button></div>`;
+  $('#hs').onclick = async () => { const menu = [...document.querySelectorAll('[data-m]:checked')].map(x => x.dataset.m), tombol = { KP: [], PMK: [], Gelar: [] };
+    document.querySelectorAll('[data-t]:checked').forEach(x => { const [n, k] = x.dataset.t.split('|'); tombol[n].push(k); });
+    if (await call('hak.save', { username: un, menu, tombol })) { const g = await call('hak.get', { username: un }); if (g) hakForm(un, g.data); } };
+  $('#hr').onclick = async () => { if (confirm('Kembalikan ke default peran?') && await call('hak.reset', { username: un })) { const g = await call('hak.get', { username: un }); if (g) hakForm(un, g.data); } };
 }

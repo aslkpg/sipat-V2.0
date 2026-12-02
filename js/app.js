@@ -6,6 +6,8 @@ const S = { me: null, rt: 'dash', q: '', status: '', jenis: '', page: 1, ver: ''
 // kelas badge: 0 netral · 1 proses · 2 perbaikan · 3 batal · 4 ACC · 5 profil
 const KLS = { 'Usulan Baru': 0, 'Peremajaan': 1, 'Profil PNS Telah Diperbaharui': 5, 'Usul': 1, 'Perbaikan Dokumen': 2, 'Perbaikan': 2, 'Batal Usul': 3, 'ACC': 4, 'Draft': 0, 'Dibatalkan': 3 };
 const LBL_USER = { 'Usulan Baru': 'Menunggu Verifikasi', 'Peremajaan': 'Verifikasi BKD', 'Profil PNS Telah Diperbaharui': 'Verifikasi BKD', 'Perbaikan': 'Verifikasi BKD', 'Usul': 'Verifikasi BKN' };
+const can = (n, t) => S.me.role === 'Admin' || (((S.opsi && S.opsi.akses) || { tombol: {} }).tombol[n] || []).indexOf(t) >= 0;
+const awal = () => ['dash', 'KP', 'PMK', 'Gelar'].filter(k => S.me.role === 'Admin' || S.opsi.akses.menu.indexOf(k) >= 0)[0] || 'profil';
 const badge = st => `<span class="b s${KLS[st] ?? 0}">${esc(S.me.role === 'User' ? (LBL_USER[st] || st) : st)}</span>`;
 
 function toast(m, e) { const t = document.createElement('div'); t.className = 't' + (e ? ' e' : ''); t.textContent = m; $('#toast').appendChild(t); setTimeout(() => t.remove(), 3500); }
@@ -28,9 +30,9 @@ async function boot() {
 }
 async function mulai() {
   $('#login').hidden = true; $('#app').hidden = false; $('#wn').textContent = S.me.nama; $('#wr').textContent = S.me.role + (S.me.pd ? ' · ' + S.me.pd : '');
-  const o = await call('opsi'); S.opsi = o ? o.data : { pd: [], gol: [], jenis: [], jabatan: [], univ: [], periode: {} };
+  const o = await call('opsi'); S.opsi = o ? o.data : { pd: [], gol: [], jenis: [], jabatan: [], univ: [], periode: {} }; S.opsi.akses = S.opsi.akses || { menu: ['dash', 'KP', 'PMK', 'Gelar'], tombol: {} };
   $('#side').innerHTML = `<div class="brand"><span class="logo">S</span><div><b>SiPAT</b><small style="color:#fff9">Layanan Kepegawaian</small></div></div><nav>
-    <a data-r="dash">Dashboard</a><a data-r="KP">Kenaikan Pangkat</a><a data-r="PMK">PMK</a><a data-r="Gelar">Pencantuman Gelar</a>${S.me.role === 'Admin' ? '<div class="navlbl">Pengaturan</div>' + [['pd', 'Master PD'], ['gol', 'Master Golongan'], ['periode', 'Batas Waktu & Kuota'], ['syarat', 'Persyaratan Dokumen'], ['user', 'Manajemen User'], ['menu', 'Menu Dinamis'], ['migrasi', 'Migrasi Data']].map(x => `<a data-r="adm_${x[0]}">${x[1]}</a>`).join('') : ''}${S.opsi.menu && S.opsi.menu.length ? '<div class="navlbl">Lainnya</div>' + S.opsi.menu.map((m, i) => `<a data-m="${i}">${esc(m.nama)} ↗</a>`).join('') : ''}<a data-r="profil">Profil</a></nav>
+    ${[['dash', 'Dashboard'], ['KP', 'Kenaikan Pangkat'], ['PMK', 'PMK'], ['Gelar', 'Pencantuman Gelar']].filter(x => S.me.role === 'Admin' || S.opsi.akses.menu.indexOf(x[0]) >= 0).map(x => `<a data-r="${x[0]}">${x[1]}</a>`).join('')}${S.me.role === 'Admin' ? '<div class="navlbl">Pengaturan</div>' + [['pd', 'Master PD'], ['gol', 'Master Golongan'], ['periode', 'Batas Waktu & Kuota'], ['syarat', 'Persyaratan Dokumen'], ['user', 'Manajemen User'], ['hak', 'Matriks Hak Akses'], ['menu', 'Menu Dinamis'], ['migrasi', 'Migrasi Data']].map(x => `<a data-r="adm_${x[0]}">${x[1]}</a>`).join('') : ''}${S.opsi.menu && S.opsi.menu.length ? '<div class="navlbl">Lainnya</div>' + S.opsi.menu.map((m, i) => `<a data-m="${i}">${esc(m.nama)} ↗</a>`).join('') : ''}<a data-r="profil">Profil</a></nav>
     <div class="out"><a id="logout">Keluar</a></div>`;
   $('#side').onclick = e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.m !== undefined) return bukaMenu(+a.dataset.m); if (a.id === 'logout') { Sesi.t = ''; location.reload(); return; } location.hash = a.dataset.r; document.body.classList.remove('nav'); };
   if (S.me.wajibGanti) toast('Demi keamanan, segera ganti password awal di menu Profil.', true);
@@ -38,7 +40,7 @@ async function mulai() {
 }
 window.addEventListener('hashchange', () => { if (S.me) { S.q = S.status = S.jenis = ''; S.page = 1; rute(); } });
 function rute() {
-  S.rt = location.hash.slice(1) || 'dash'; document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
+  S.rt = location.hash.slice(1) || awal(); document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
   $('#title').textContent = S.rt === 'dash' ? 'Dashboard' : S.rt === 'profil' ? 'Profil' : S.rt.indexOf('adm_') === 0 ? (AC[S.rt.slice(4)] || {}).j : NAMA[S.rt];
   $('#view').innerHTML = '<div class="skel"></div>'; (S.rt.indexOf('adm_') === 0 ? () => vAdm(S.rt.slice(4)) : ({ dash: vDash, profil: vProfil }[S.rt] || vList))();
 }
@@ -50,39 +52,45 @@ async function vDash() {
     : `<div class="banner"><b>Selamat Datang, ${esc(S.me.nama)}</b><br><small>Ringkasan status usulan layanan kepegawaian (KP, PMK, dan PG).</small></div>`;
   const kartu = Object.keys(NAMA).map(n => { const c = d.layanan[n]; return `<div class="card"><b>${NAMA[n]}</b><div class="kpi">${c.total}</div><small>Total Usulan</small>
     <div class="stats"><span class="b s4">ACC ${c.acc}</span><span class="b s2">Perbaikan ${c.perbaikan}</span><span class="b s3">Batal Usul ${c.batal}</span></div><div>Belum Diverifikasi: <span class="b ${c.belum ? 's1' : 's0'}">${c.belum}</span></div></div>`; }).join('');
-  const max = Math.max(1, ...d.top.map(x => x.n)), top = d.top.length ? `<div class="card"><b>Top 10 Perangkat Daerah dengan Usulan Terbanyak</b><div style="margin-top:10px">${d.top.map(x => `<div style="display:flex;justify-content:space-between"><span>${esc(x.pd)}</span><b>${x.n}</b></div><div class="bar"><i style="width:${x.n / max * 100}%"></i></div>`).join('')}</div></div>` : '';
+  const max = Math.max(1, ...d.top.map(x => x.n)), topHtml = () => d.top.length ? d.top.map(x => `<div style="display:flex;justify-content:space-between"><span>${esc(x.pd)}</span><b>${x.n}</b></div><div class="bar"><i style="width:${x.n / max * 100}%"></i></div>`).join('') : '<p class="muted">Belum ada data.</p>';
+  const WR = [['KP', '#1E3A5F'], ['PMK', '#3B6EA8'], ['Gelar', '#D97706']], mx = Math.max(1, ...WR.flatMap(w => d.tren[w[0]]));
+  const trenHtml = () => `<div style="display:flex;gap:6px;align-items:flex-end;overflow-x:auto;padding-bottom:4px">${d.tren.labels.map((l, i) => `<div style="flex:1;min-width:38px;text-align:center"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center;height:140px">${WR.map(w => `<i title="${w[0]}: ${d.tren[w[0]][i]}" style="width:9px;background:${w[1]};height:${d.tren[w[0]][i] / mx * 100}%;min-height:${d.tren[w[0]][i] ? 2 : 0}px;border-radius:2px 2px 0 0"></i>`).join('')}</div><small>${l}</small></div>`).join('')}</div><small>${WR.map(w => `<span style="color:${w[1]}">■</span> ${w[0]}`).join(' &nbsp; ')} · jumlah usulan per bulan</small>`;
+  const top = `<div class="card"><b>Usulan per Perangkat Daerah</b><div class="stats"><button class="btn sm pri" id="t1">Top 10 PD</button><button class="btn sm" id="t2">Tren per Bulan</button></div><div id="tbody">${topHtml()}</div></div>`;
   const stat = Object.keys(NAMA).map(n => { const c = d.layanan[n], t = Math.max(1, c.total); return `<div style="margin-bottom:12px"><b>${n}</b> <small>${c.total} usulan</small><div class="bar" style="display:flex;height:12px"><i style="width:${c.belum / t * 100}%;background:#1E3A5F"></i><i style="width:${c.proses / t * 100}%;background:#3B6EA8"></i><i style="width:${c.perbaikan / t * 100}%;background:#D97706"></i><i style="width:${c.acc / t * 100}%;background:#16A34A"></i><i style="width:${c.batal / t * 100}%;background:#DC2626"></i></div></div>`; }).join('');
   $('#view').innerHTML = ban + `<div class="grid3">${kartu}</div>` + (S.me.role === 'User' ? '' : `<div class="grid2"><div class="card"><b>Perbandingan Status per Layanan</b><div style="margin-top:12px">${stat}</div><small>Belum diverifikasi · Proses BKD/BKN · Perbaikan · ACC · Batal Usul</small></div>${top}</div>`);
+  if ($('#t1')) { const tab = k => { $('#tbody').innerHTML = k ? trenHtml() : topHtml(); $('#t1').classList.toggle('pri', !k); $('#t2').classList.toggle('pri', !!k); }; $('#t1').onclick = () => tab(0); $('#t2').onclick = () => tab(1); }
 }
 
 // ---------- Daftar usulan ----------
 async function vList() {
   const n = S.rt, r = await call('list', { layanan: n, q: S.q, status: S.status, jenis: S.jenis, page: S.page }); if (!r) return; const d = r.data, p = d.periode;
-  const bisaTambah = S.me.role !== 'Verifikator' && (n !== 'KP' || (p && p.terbuka));
+  const bisaTambah = can(n, 'tambah') && (n !== 'KP' || (p && p.terbuka));
   const jenis = n === 'KP' ? `<select id="fj"><option value="">Jenis KP: Semua</option>${S.opsi.jenis.map(j => `<option ${S.jenis === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>` : '';
   const stat = S.me.role !== 'User' ? `<select id="fs"><option value="">Status: Semua</option>${['Usulan Baru', 'Peremajaan', 'Profil PNS Telah Diperbaharui', 'Usul', 'Perbaikan Dokumen', 'Perbaikan', 'Batal Usul', 'ACC'].map(s => `<option ${S.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>` : '';
   const kol = n === 'KP' ? ['Jenis KP', 'Periode', 'Golongan'] : n === 'Gelar' ? ['Golongan', 'Jabatan', 'Universitas'] : ['Golongan'];
   const sel = (r, k) => ({ 'Jenis KP': r.jenis, 'Periode': r.periode, 'Golongan': n === 'KP' ? esc(r.gol_lama) + ' → ' + esc(r.gol_baru) : r.gol_baru, 'Jabatan': r.jabatan, 'Universitas': r.universitas }[k]);
   const aksi = r => { const a = []; const u = S.me.role === 'User';
-    if (!u && r.status !== 'Draft') a.push(`<button class="btn pri sm" data-a="ver" data-id="${r.id}">Verifikasi</button>`);
-    if (u && r.status === 'Perbaikan Dokumen') a.push(`<button class="btn sm" data-a="edit" data-id="${r.id}">Edit</button>`);
-    if (u && r.status === 'Draft') a.push(`<button class="btn sm" data-a="edit" data-id="${r.id}">Lanjutkan</button>`);
-    if (S.me.role === 'Admin' && r.kunci_oleh) a.push(`<button class="btn sm" data-a="force" data-id="${r.id}">Buka Paksa</button>`);
+    if (!u && r.status !== 'Draft' && can(n, 'ver')) a.push(`<button class="btn pri sm" data-a="ver" data-id="${r.id}">Verifikasi</button>`);
+    if (u && r.status === 'Perbaikan Dokumen' && can(n, 'edit')) a.push(`<button class="btn sm" data-a="edit" data-id="${r.id}">Edit</button>`);
+    if (u && r.status === 'Draft' && can(n, 'tambah')) a.push(`<button class="btn sm" data-a="edit" data-id="${r.id}">Lanjutkan</button>`);
+    if (can(n, 'paksa') && r.kunci_oleh) a.push(`<button class="btn sm" data-a="force" data-id="${r.id}">Buka Paksa</button>`);
+    if (can(n, 'log') && r.status !== 'Draft') a.push(`<button class="btn sm" data-a="log" data-id="${r.id}">Log</button>`);
+    if (can(n, 'hapus')) a.push(`<button class="btn sm" data-a="del" data-id="${r.id}">Hapus</button>`);
     return a.join(' '); };
   const baris = d.rows.map(r => `<tr class="${S.ids[r.id] === undefined && Object.keys(S.ids).length ? 'baru' : ''}"><td>${esc(r.tanggal_usul)}</td><td>${esc(r.pd)}</td><td><b>${esc(r.nama)}</b><br><span class="nip">${esc(r.nip)}</span></td>${kol.map(k => `<td>${sel(r, k) || '-'}</td>`).join('')}<td>${esc(r.tgl_verif || '-')}</td>
     <td>${badge(r.status)}${r.alasan ? `<span class="alasan">${esc(r.alasan)}</span>` : ''}${r.kunci_oleh ? `<span class="alasan">🔒 ${esc(r.kunci_oleh)}</span>` : ''}</td><td style="white-space:nowrap">${aksi(r)}</td></tr>`).join('');
   d.rows.forEach(r => S.ids[r.id] = 1);
   const hal = Math.max(1, Math.ceil(d.total / d.per));
-  $('#view').innerHTML = `<div class="tools"><input id="fq" placeholder="Cari Nama atau NIP…" value="${esc(S.q)}">${jenis}${stat}<span style="flex:1"></span>
+  $('#view').innerHTML = `<div class="tools"><input id="fq" placeholder="Cari Nama atau NIP…" value="${esc(S.q)}">${jenis}${stat}<button class="btn" id="xlsx">Export Excel</button><button class="btn" id="pdf">Export PDF</button><span style="flex:1"></span>
     ${n === 'KP' ? `<span class="pill">${p && p.terbuka ? 'Periode: ' + esc(p.nama) + ' · batas ' + esc(p.batas) : 'Periode usulan ditutup'}</span>` : ''}
-    ${S.me.role !== 'Verifikator' ? `<button class="btn pri" id="tambah" ${bisaTambah ? '' : 'disabled title="Di luar masa usulan"'}>+ Tambah Usulan</button>` : ''}</div>
+    ${can(n, 'tambah') ? `<button class="btn pri" id="tambah" ${bisaTambah ? '' : 'disabled title="Di luar masa usulan"'}>+ Tambah Usulan</button>` : ''}</div>
     <div class="card tw"><table><thead><tr><th>Tanggal Usul</th><th>Perangkat Daerah</th><th>NIP / Nama</th>${kol.map(k => `<th>${k}</th>`).join('')}<th>Tgl Verifikasi</th><th>Status / Alasan</th><th>Aksi</th></tr></thead>
     <tbody>${baris || `<tr><td colspan="${kol.length + 6}" style="text-align:center;padding:30px" class="muted">Belum ada usulan.</td></tr>`}</tbody></table></div>
     <div class="pg"><small>Menampilkan ${d.rows.length} dari ${d.total} data</small><span><button class="btn sm" id="pv" ${S.page <= 1 ? 'disabled' : ''}>‹</button> <b>${S.page}/${hal}</b> <button class="btn sm" id="nx" ${S.page >= hal ? 'disabled' : ''}>›</button></span></div>`;
   let tm; $('#fq').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { S.q = e.target.value; S.page = 1; vList().then(() => { const f = $('#fq'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }); }, 350); };
   if ($('#fj')) $('#fj').onchange = e => { S.jenis = e.target.value; S.page = 1; vList(); }; if ($('#fs')) $('#fs').onchange = e => { S.status = e.target.value; S.page = 1; vList(); };
-  $('#pv').onclick = () => { S.page--; vList(); }; $('#nx').onclick = () => { S.page++; vList(); }; if ($('#tambah')) $('#tambah').onclick = () => fTambah(n);
-  $('#view').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const id = b.dataset.id; ({ ver: () => mVerif(n, id), edit: () => mDocs(n, id), force: () => paksa(n, id) })[b.dataset.a](); };
+  $('#xlsx').onclick = () => ekspor(n, 'xlsx'); $('#pdf').onclick = () => ekspor(n, 'pdf'); $('#pv').onclick = () => { S.page--; vList(); }; $('#nx').onclick = () => { S.page++; vList(); }; if ($('#tambah')) $('#tambah').onclick = () => fTambah(n);
+  $('#view').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const id = b.dataset.id; ({ ver: () => mVerif(n, id), edit: () => mDocs(n, id), force: () => paksa(n, id), log: () => mLog(n, id), del: () => hapusU(n, id) })[b.dataset.a](); };
 }
 
 // ---------- Tambah usulan (2 langkah) ----------
@@ -142,6 +150,11 @@ async function mVerif(n, id) {
   if (!ro) $('#vsv').onclick = async () => { const x = await call('v.save', { layanan: n, id, status: $('#vs').value, alasan: $('#va').value }); if (x) { tutup(); vList(); } };
   if ($('#vf')) $('#vf').onclick = async () => { if (await call('v.force', { layanan: n, id })) { tutup(); vList(); } };
 }
+async function mLog(n, id) {
+  const r = await call('log.get', { layanan: n, id }); if (!r) return;
+  modal(`<div class="mh"><h3>Log Aktivitas · ${esc(r.data.nama)}</h3><button class="ico" onclick="tutup()">✕</button></div>${r.data.rows.map(x => `<div class="doc" style="align-items:flex-start"><div><small>${esc(x.waktu)}</small><br><b>${esc(x.keterangan || x.aksi)}</b><br><small>Oleh: ${esc(x.pelaku)}</small></div>${badge(x.aksi)}</div>`).join('') || '<div class="note">Belum ada catatan.</div>'}<div class="mf"><button class="btn" onclick="tutup()">Tutup</button></div>`);
+}
+async function hapusU(n, id) { if (confirm('Hapus usulan ini secara permanen? Berkas di Drive tidak ikut terhapus.') && await call('hapus', { layanan: n, id })) vList(); }
 async function paksa(n, id) { if (confirm('Buka paksa kunci verifikasi usulan ini?') && await call('v.force', { layanan: n, id })) vList(); }
 
 // ---------- Profil ----------

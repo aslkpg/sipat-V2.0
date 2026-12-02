@@ -45,12 +45,20 @@ git push -u origin main
 - Jangan membagikan spreadsheet database dan jangan menambah editor proyek Apps Script sembarangan.
 - Berkas dokumen tidak dibagikan publik; dibuka lewat API setelah login.
 
+## E1. Pembersihan Draft otomatis
+`setupAppEnvironment` memasang **trigger harian** (jam 02.00) yang membatalkan Draft usulan yang ditinggalkan > 24 jam sehingga NIP-nya bebas lagi. Draft > 24 jam juga langsung tidak menahan NIP saat ada operator lain mengusulkan. **Jika memperbarui dari versi lama:** ganti isi `appsscript.json` (ada izin baru `script.scriptapp`), lalu jalankan `setupAppEnvironment` sekali lagi dan setujui izin yang diminta.
+
+## E2. Matriks Hak Akses (Admin → Matriks Hak Akses)
+Pilih user Verifikator/User → centang **Menu** (Dashboard, KP, PMK, Gelar) dan **tombol per layanan** (Tambah, Edit, Hapus, Verifikasi, Buka Paksa, Log Aktivitas). **Admin selalu akses penuh.** Tanpa pengaturan khusus, berlaku default: Verifikator = Verifikasi + Log; User = Tambah + Edit + Log (Hapus **tidak** diberikan default). Verifikator tidak bisa diberi Tambah/Edit; User tidak bisa diberi Verifikasi/Buka Paksa. Izin dicek di **server**, bukan hanya disembunyikan di layar. Perubahan berlaku saat user login/muat ulang. *Hapus usulan* tidak menghapus berkas di Drive.
+
 ## F. Migrasi Data dari Aplikasi Lama (menu Admin → Migrasi Data)
 **Persiapan:** (1) Master PD/Golongan boleh dibiarkan kosong (ikut diimpor dari sheet `PD` lama). (2) Isi **Persyaratan Dokumen** baru (nama dokumen final). (3) Spreadsheet lama harus **Google Sheets** (bukan `.xlsx`): jika hanya punya Excel, unggah ke Drive → buka dengan Google Sheets → *Simpan sebagai Google Sheets*. (4) Pakai **akun Google yang sama** dengan aplikasi lama agar tautan dokumen tetap terbuka.
 **Langkah:** Sumber → *Baca* → pilih data → **Pemetaan Dokumen** (dropdown per kolom lama; hanya nama yang sama persis diterima otomatis, lainnya harus dikonfirmasi) → **Pemetaan Nilai** (mis. nama PD yang tidak cocok) → **Pindai (Dry-run)** → periksa hasil & Karantina → **Jalankan Import**.
 **Aturan:** sumber hanya dibaca · aman diulang (tidak ada data ganda) · status dibaca dari awalan kolom Alasan (kosong = *Usulan Baru*/menunggu verifikasi) · NIP bukan 18 digit atau berformat angka masuk **Karantina** (perbaiki di sumber, lalu ulangi) · duplikat NIP+Periode diambil baris terlengkap · penanggung jawab dari sheet Verifikasi* sehingga verifikator melanjutkan usulannya · password lama langsung di-hash (tidak disimpan polos) dan akun diminta ganti password · log lama tidak dibawa (tiap usulan mendapat satu catatan status terakhir).
 **Cutover:** setelah uji, hentikan input di aplikasi lama → **Jalankan Import sekali lagi** (delta: hanya memperbarui usulan yang belum diubah di SiPAT) → umumkan alamat baru → arsipkan deployment lama. Sesi login lama tidak ikut pindah (semua login ulang). Verifikator hasil import diberi wilayah `*` (semua PD); batasi di Manajemen User bila perlu. Impor 100+ akun memerlukan ±1 menit karena hash password.
 
+> **Ekspor:** Excel memakai library SheetJS dari CDN (butuh internet saat klik; jika gagal, file CSV diunduh). PDF memakai dialog cetak browser → *Simpan sebagai PDF* (orientasi landscape A4 otomatis).
+
 ## G. Sudah ada · Belum ada
-**Sudah:** login & peran · dashboard · daftar KP/PMK/PG · tambah usulan 2 langkah (cegah NIP ganda) · unggah PDF ≤ 1 MB · perbaikan dokumen · verifikasi (kunci, penanggung jawab, kuota, Buka Paksa) · menu Admin (Master, Periode & kuota, Persyaratan Dokumen, User, Menu Dinamis) · **Migrasi Data** · sinkron otomatis · mode gelap · PWA.
-**Berikutnya:** Matriks Hak Akses per tombol · ekspor Excel/PDF · log aktivitas & grafik tren · panduan instalasi interaktif.
+**Sudah:** login & peran · dashboard · daftar KP/PMK/PG · tambah usulan 2 langkah (cegah NIP ganda) · unggah PDF ≤ 1 MB · perbaikan dokumen · verifikasi (kunci, penanggung jawab, kuota, Buka Paksa) · menu Admin (Master, Periode & kuota, Persyaratan Dokumen, User, Menu Dinamis) · Migrasi Data · ekspor Excel (.xlsx) & PDF · Matriks Hak Akses per tombol, Log Aktivitas, Hapus usulan · **pembersihan Draft otomatis (>24 jam) & grafik tren per bulan** (mengikuti filter, semua baris sesuai hak akses) · sinkron otomatis · mode gelap · PWA.
+**Berikutnya:** panduan instalasi interaktif (halaman web dengan tombol salin) · opsional: email pemberitahuan status ke operator PD.
