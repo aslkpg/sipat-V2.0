@@ -15,8 +15,8 @@ SiPAT = **Frontend PWA di GitHub Pages** + **Backend Google Apps Script (REST AP
 ## B. Isi data awal lewat menu Admin (di aplikasi)
 Masuk sebagai `admin` → grup **Pengaturan** di sidebar. Urutan yang disarankan:
 1. **Master PD** dan **Master Golongan** (urutan = angka; makin besar makin tinggi, dipakai untuk validasi Golongan Baru ≥ Golongan Lama).
-2. **Batas Waktu & Kuota** → tambah Periode (tanggal `dd-MM-yyyy`, aktif = YA) dan atur batas perbaikan.
-3. **Persyaratan Dokumen** → tiap dokumen: Layanan, parameter (KP: Jenis KP + Golongan Baru · Gelar: Jabatan + Universitas · kosong = berlaku umum), Nama Dokumen, Wajib/Opsional.
+2. **Batas Waktu & Kuota** → tambah Periode (pilih **tanggal & jam** lewat kalender, aktif = YA) dan atur batas perbaikan.
+3. **Persyaratan Dokumen** → tiap dokumen: Layanan, **Berlaku untuk** (KP: centang satu atau banyak Jenis KP dan Golongan Baru · Gelar: Jabatan + Universitas · dikosongkan = semua), Nama Dokumen, Wajib/Opsional. Contoh: *Sertifikat Uji Kompetensi* untuk KP Fungsional + KP Fungsional Guru, golongan baru III/c dan IV/a cukup **satu baris**.
 4. **Manajemen User** → buat akun User (wajib pilih PD), Verifikator (wilayah `*` = semua atau nama PD dipisah `;`), Admin.
 5. **Menu Dinamis** (opsional) → tautan eksternal https, tampil di Modal atau Tab Baru. Sebagian situs menolak dibuka di dalam Modal; pakai Tab Baru.
 
@@ -45,6 +45,15 @@ git push -u origin main
 - Jangan membagikan spreadsheet database dan jangan menambah editor proyek Apps Script sembarangan.
 - Berkas dokumen tidak dibagikan publik; dibuka lewat API setelah login.
 
+## E000. Email pemberitahuan status (opsional)
+Menu **Batas Waktu & Kuota** → kartu **Notifikasi Email ke Operator PD**: centang aktifkan, isi alamat aplikasi, **Simpan**, lalu **Kirim Email Uji ke Saya**. Isi kolom **Email** pada akun User di Manajemen User. Email dikirim saat status menjadi **Perbaikan Dokumen, Batal Usul, atau ACC** ke semua akun User aktif di PD usulan itu yang punya email (berisi nama, status, catatan verifikator, tautan). **Dimatikan secara default.** Kegagalan kirim tidak menggagalkan penyimpanan verifikasi. **Saat memperbarui:** ganti `appsscript.json` (izin baru `script.send_mail`), jalankan `setupAppEnvironment` sekali lagi (menambah kolom `email` pada sheet Users lama) dan setujui izin, lalu buat versi deploy baru. Kuota harian Gmail: ±100 email/hari (akun biasa) atau ±1.500 (Workspace).
+
+## E00. Pembagian otomatis merata (PRD 5.2)
+Beri user **Verifikator** (atau **Admin**) wilayah **`AUTO`** di Manajemen User → mereka menjadi anggota pembagian. Setiap usulan yang **dikirim** otomatis diberikan ke anggota dengan **beban aktif terkecil** (merata), dan menjadi tanggung jawab orang itu; verifikator lain hanya dapat melihat, Admin tetap berwenang penuh. Tombol **Bagikan Otomatis** (halaman Manajemen User) membagikan usulan aktif lama yang belum punya penanggung jawab (mis. hasil migrasi). Nama penanggung jawab tampil di kolom Status (`PJ: …`). Verifikator berwilayah `*` atau daftar PD tidak ikut pembagian otomatis: usulan menjadi milik yang pertama membukanya.
+
+## E0. Peningkatan antarmuka (v1.1)
+Halaman login baru (tata letak dua kolom + ikon mata pada password) · filter & paginasi di Master PD, Master Golongan, Manajemen User, dan Persyaratan Dokumen · semua konfirmasi memakai **modal konfirmasi** dan semua pemberitahuan memakai **mini sweet-alert** (bukan dialog bawaan browser) · tanggal & jam periode dipilih lewat kalender · navigasi lebih cepat (data tersimpan langsung tampil lalu diperbarui di latar belakang, halaman lain dimuat lebih dulu) · pembaruan data **realtime**: tampilan yang datanya berubah dimuat ulang otomatis dalam ±10 detik saat Anda aktif (±45 detik saat diam), tanpa mengganggu isian yang sedang diketik.
+
 ## E1. Pembersihan Draft otomatis
 `setupAppEnvironment` memasang **trigger harian** (jam 02.00) yang membatalkan Draft usulan yang ditinggalkan > 24 jam sehingga NIP-nya bebas lagi. Draft > 24 jam juga langsung tidak menahan NIP saat ada operator lain mengusulkan. **Jika memperbarui dari versi lama:** ganti isi `appsscript.json` (ada izin baru `script.scriptapp`), lalu jalankan `setupAppEnvironment` sekali lagi dan setujui izin yang diminta.
 
@@ -61,4 +70,4 @@ Pilih user Verifikator/User → centang **Menu** (Dashboard, KP, PMK, Gelar) dan
 
 ## G. Sudah ada · Belum ada
 **Sudah:** login & peran · dashboard · daftar KP/PMK/PG · tambah usulan 2 langkah (cegah NIP ganda) · unggah PDF ≤ 1 MB · perbaikan dokumen · verifikasi (kunci, penanggung jawab, kuota, Buka Paksa) · menu Admin (Master, Periode & kuota, Persyaratan Dokumen, User, Menu Dinamis) · Migrasi Data · ekspor Excel (.xlsx) & PDF · Matriks Hak Akses per tombol, Log Aktivitas, Hapus usulan · **pembersihan Draft otomatis (>24 jam) & grafik tren per bulan** (mengikuti filter, semua baris sesuai hak akses) · sinkron otomatis · mode gelap · PWA.
-**Berikutnya:** panduan instalasi interaktif (halaman web dengan tombol salin) · opsional: email pemberitahuan status ke operator PD.
+**Berikutnya:** semua modul PRD tersedia. Disarankan menjalankan pemasangan sungguhan dan uji penerimaan per peran.
