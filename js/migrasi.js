@@ -8,7 +8,7 @@ function vMigrasi() {
     <div class="card" style="margin-top:16px"><b>2. Pilihan data</b><div style="margin-top:10px">${cb('master', 'Master PD & Golongan')}${cb('users', 'Users')}${cb('KP', 'KP')}${cb('Gelar', 'Pencantuman Gelar')}${cb('PMK', 'PMK')}${cb('verif', 'Penanggung jawab verifikator')}<hr style="border:0;border-top:1px solid var(--bd)">${cb('admin', 'Impor akun Admin lama')}${cb('gantiPw', 'Wajib ganti password saat login pertama')}${cb('timpa', 'Timpa data yang sudah ada (tidak disarankan)')}</div></div>
     <div id="mpem"></div><div class="card" style="margin-top:16px"><b>5. Pindai & Jalankan</b><div class="tools" style="margin-top:10px"><button class="btn" id="mscan">Pindai (Dry-run)</button><button class="btn pri" id="mrun">Jalankan Import</button></div><div id="mhasil"></div></div>`;
   $('#view').onchange = e => { if (e.target.dataset.k) M.sel[e.target.dataset.k] = e.target.checked; };
-  $('#mbaca').onclick = mBaca; $('#mscan').onclick = () => mJalan('mig.scan'); $('#mrun').onclick = () => { if (confirm('Jalankan import sekarang? Data lama tidak diubah; import dapat diulang dengan aman.')) mJalan('mig.run'); };
+  $('#mbaca').onclick = mBaca; $('#mscan').onclick = () => mJalan('mig.scan'); $('#mrun').onclick = async () => { if (await konfirmasi('Data lama tidak diubah dan import dapat diulang dengan aman.', { judul: 'Jalankan import sekarang?', ya: 'Ya, jalankan' })) mJalan('mig.run'); };
   if (M.d) mTampil();
 }
 function mSrc() { M.src = $('#msrc').value.trim(); if (!M.src) { toast('Isi tautan atau ID spreadsheet lama.', true); return false; } return true; }

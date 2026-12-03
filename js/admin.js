@@ -1,10 +1,10 @@
 // SiPAT — halaman Admin: satu mesin CRUD generik untuk semua tabel master/pengaturan.
 const AC = {
-  pd: { t: 'Master_PD', j: 'Master Perangkat Daerah', f: [{ k: 'kode', l: 'Kode PD', ro: 1, ph: 'Otomatis' }, { k: 'nama', l: 'Nama Perangkat Daerah' }] },
-  gol: { t: 'Master_Golongan', j: 'Master Golongan', f: [{ k: 'golongan', l: 'Golongan (mis. III/c)', kro: 1 }, { k: 'nama', l: 'Nama Pangkat (mis. Penata)' }, { k: 'urutan', l: 'Urutan Hierarki (angka, makin besar makin tinggi)' }] },
-  periode: { t: 'Periode_KP', j: 'Batas Waktu & Kuota Perbaikan', f: [{ k: 'nama', l: 'Nama Periode (mis. Januari 2027)', kro: 1 }, { k: 'mulai', l: 'Tanggal Mulai Usul (dd-MM-yyyy)' }, { k: 'batas', l: 'Batas Usul (dd-MM-yyyy)' }, { k: 'aktif', l: 'Aktif', o: ['YA', 'TIDAK'] }] },
-  syarat: { t: 'Syarat_Dokumen', j: 'Persyaratan Dokumen', f: [{ k: 'layanan', l: 'Layanan', o: ['KP', 'PMK', 'Gelar'] }, { k: 'param', l: 'Parameter', sp: 1 }, { k: 'dokumen', l: 'Nama Dokumen' }, { k: 'sifat', l: 'Sifat', o: ['Wajib', 'Opsional'] }] },
-  user: { t: 'Users', j: 'Manajemen User', f: [{ k: 'username', l: 'Username', kro: 1 }, { k: 'nama', l: 'Nama Lengkap' }, { k: 'role', l: 'Role', o: ['Admin', 'Verifikator', 'User'] }, { k: 'pd', l: 'Perangkat Daerah (untuk User)', op: 1 }, { k: 'wilayah', l: 'Wilayah Verifikator (* = semua, atau nama PD dipisah ;)' }, { k: 'aktif', l: 'Status', o: ['YA', 'TIDAK'] }, { k: 'password', l: 'Password (kosongkan jika tidak diubah)', pw: 1 }] },
+  pd: { pg: 1, t: 'Master_PD', j: 'Master Perangkat Daerah', f: [{ k: 'kode', l: 'Kode PD', ro: 1, ph: 'Otomatis' }, { k: 'nama', l: 'Nama Perangkat Daerah' }] },
+  gol: { pg: 1, t: 'Master_Golongan', j: 'Master Golongan', f: [{ k: 'golongan', l: 'Golongan (mis. III/c)', kro: 1 }, { k: 'nama', l: 'Nama Pangkat (mis. Penata)' }, { k: 'urutan', l: 'Urutan Hierarki (angka, makin besar makin tinggi)' }] },
+  periode: { t: 'Periode_KP', j: 'Batas Waktu & Kuota Perbaikan', f: [{ k: 'nama', l: 'Nama Periode (mis. Januari 2027)', kro: 1 }, { k: 'mulai', l: 'Tanggal & Jam Mulai Usul', dt: 1 }, { k: 'batas', l: 'Tanggal & Jam Batas Usul', dt: 1 }, { k: 'aktif', l: 'Aktif', o: ['YA', 'TIDAK'] }] },
+  syarat: { pg: 1, t: 'Syarat_Dokumen', j: 'Persyaratan Dokumen', f: [{ k: 'layanan', l: 'Layanan', o: ['KP', 'PMK', 'Gelar'] }, { k: 'param', l: 'Berlaku untuk', sp: 1 }, { k: 'dokumen', l: 'Nama Dokumen' }, { k: 'sifat', l: 'Sifat', o: ['Wajib', 'Opsional'] }] },
+  user: { pg: 1, t: 'Users', j: 'Manajemen User', f: [{ k: 'username', l: 'Username', kro: 1 }, { k: 'nama', l: 'Nama Lengkap' }, { k: 'role', l: 'Role', o: ['Admin', 'Verifikator', 'User'] }, { k: 'pd', l: 'Perangkat Daerah (untuk User)', op: 1 }, { k: 'wilayah', l: 'Wilayah (* = semua PD · AUTO = ikut pembagian otomatis · atau nama PD dipisah ;)' }, { k: 'aktif', l: 'Status', o: ['YA', 'TIDAK'] }, { k: 'password', l: 'Password (kosongkan jika tidak diubah)', pw: 1 }] },
   menu: { t: 'Menu_Dinamis', j: 'Menu Dinamis', f: [{ k: 'nama', l: 'Nama Menu' }, { k: 'url', l: 'URL Tujuan (https://…)' }, { k: 'mode', l: 'Mode Tampil', o: ['Modal', 'Tab Baru'] }, { k: 'role', l: 'Role Pengakses (* atau Admin;Verifikator;User)' }] }
 };
 const KEYF = { Master_PD: 'kode', Master_Golongan: 'golongan', Periode_KP: 'nama', Syarat_Dokumen: 'id', Menu_Dinamis: 'id', Users: 'username' };
@@ -13,39 +13,58 @@ AC.hak = { t: '', j: 'Matriks Hak Akses', f: [] };
 AC.migrasi = { t: '', j: 'Migrasi Data', f: [] };
 async function refreshOpsi() { const o = await call('opsi'); if (o) S.opsi = o.data; }
 async function vAdm(c) {
-  if (c === 'migrasi') return vMigrasi();
-  if (c === 'hak') return vHak();
+  if (c === 'migrasi') return vMigrasi(); if (c === 'hak') return vHak();
   const cfg = AC[c]; if (!cfg) { $('#view').innerHTML = '<div class="card">Halaman tidak ditemukan.</div>'; return; }
-  const r = await call('adm.list', { t: cfg.t }); if (!r) return; _adm = { c, rows: r.data.rows };
-  const cols = cfg.f.filter(f => !f.pw && !(f.k === 'kode' && c === 'pd' && false)), k = KEYF[cfg.t];
-  const rows = r.data.rows.slice(); if (c === 'syarat') rows.sort((a, b) => (a.layanan + a.param).localeCompare(b.layanan + b.param));
-  $('#view').innerHTML = `<div class="tools"><b style="font-size:16px">${cfg.j}</b><span style="flex:1"></span><button class="btn pri" id="atambah">+ Tambah</button></div>
-    <div class="card tw"><table><thead><tr>${cols.map(f => `<th>${esc(f.l.replace(/ \(.*/, ''))}</th>`).join('')}<th>Aksi</th></tr></thead><tbody>${rows.map((x, i) => `<tr>${cols.map(f => `<td>${f.k === 'sifat' ? `<span class="b ${x.sifat === 'Wajib' ? 's1' : 's0'}">${esc(x.sifat)}</span>` : f.k === 'aktif' ? `<span class="b ${x.aktif === 'TIDAK' ? 's3' : 's4'}">${esc(x.aktif === 'TIDAK' ? 'Nonaktif' : 'Aktif')}</span>` : esc(x[f.k] || '-')}</td>`).join('')}
-      <td style="white-space:nowrap"><button class="btn sm" data-e="${i}">Ubah</button> <button class="btn sm" data-x="${i}">Hapus</button></td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}" style="text-align:center;padding:26px" class="muted">Belum ada data.</td></tr>`}</tbody></table></div>`;
-  _adm.rows = rows; $('#atambah').onclick = () => fAdm(c, null);
+  const q = S.seq; await swr('adm.list', { t: cfg.t }, d => { if (q === S.seq && S.rt === 'adm_' + c) drawAdm(c, d.rows); });
+}
+const AF = {};   // status filter/halaman per tabel (bertahan saat data diperbarui otomatis)
+function paramTxt(l, p) { if (!p) return 'Semua'; const x = p.split('|'), a = x[0] ? x[0].split(';').join(', ') : 'semua', b = x[1] ? x[1].split(';').join(', ') : 'semua'; return l === 'KP' ? 'Jenis: ' + a + ' · Golongan Baru: ' + b : l === 'Gelar' ? 'Jabatan: ' + a + ' · Universitas: ' + b : 'Semua'; }
+function drawAdm(c, all) {
+  const cfg = AC[c], pg = !!cfg.pg, st = AF[c] = AF[c] || { q: '', a: '', b: '', p: 1, per: 10 }, cols = cfg.f.filter(f => !f.pw), k = KEYF[cfg.t];
+  const val = (x, f) => c === 'syarat' && f.k === 'param' ? paramTxt(x.layanan, x.param) : f.k === 'aktif' ? (x.aktif === 'TIDAK' ? 'Nonaktif' : 'Aktif') : (x[f.k] || '');
+  const rows = all.slice(); if (c === 'syarat') rows.sort((a, b) => (a.layanan + a.dokumen).localeCompare(b.layanan + b.dokumen)); if (c === 'gol') rows.sort((a, b) => b.urutan - a.urutan);
+  const sel = (id, v, o) => `<select id="${id}" class="sm" style="width:auto">${o.map(x => `<option value="${esc(x[0])}" ${v === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select>`;
+  const filt = !pg ? '' : `<input id="aq" placeholder="Cari…" value="${esc(st.q)}" style="max-width:240px">` + (c === 'user' ? sel('fa', st.a, [['', 'Semua Role'], ['Admin', 'Admin'], ['Verifikator', 'Verifikator'], ['User', 'User']]) + sel('fb', st.b, [['', 'Semua Status'], ['YA', 'Aktif'], ['TIDAK', 'Nonaktif']]) + '<button class="btn" id="abagi" title="Bagikan usulan aktif tanpa penanggung jawab secara merata ke user berwilayah AUTO">Bagikan Otomatis</button>' : c === 'syarat' ? sel('fa', st.a, [['', 'Semua Layanan'], ['KP', 'KP'], ['PMK', 'PMK'], ['Gelar', 'Pencantuman Gelar']]) : '');
+  $('#view').innerHTML = `<div class="tools"><b style="font-size:16px">${cfg.j}</b><span style="flex:1"></span>${filt}<button class="btn pri" id="atambah">+ Tambah</button></div><div id="atab"></div>`;
+  let cur = [];
+  const tabel = () => {
+    let a = rows; if (pg) { const q = st.q.toLowerCase(); if (q) a = a.filter(x => cols.map(f => val(x, f)).join(' ').toLowerCase().indexOf(q) >= 0); if (c === 'user') { if (st.a) a = a.filter(x => x.role === st.a); if (st.b) a = a.filter(x => (x.aktif === 'TIDAK' ? 'TIDAK' : 'YA') === st.b); } if (c === 'syarat' && st.a) a = a.filter(x => x.layanan === st.a); }
+    cur = a; const per = pg ? st.per : 1e6, hal = Math.max(1, Math.ceil(a.length / per)); if (st.p > hal) st.p = hal; const s0 = (st.p - 1) * per, pageRows = a.slice(s0, s0 + per);
+    $('#atab').innerHTML = `<div class="card tw"><table><thead><tr>${cols.map(f => `<th>${esc(f.l.replace(/ \(.*/, ''))}</th>`).join('')}<th>Aksi</th></tr></thead><tbody>${pageRows.map((x, i) => `<tr>${cols.map(f => `<td>${f.k === 'sifat' ? `<span class="b ${x.sifat === 'Wajib' ? 's1' : 's0'}">${esc(x.sifat)}</span>` : f.k === 'aktif' ? `<span class="b ${x.aktif === 'TIDAK' ? 's3' : 's4'}">${val(x, f)}</span>` : esc(val(x, f) || '-')}</td>`).join('')}<td style="white-space:nowrap"><button class="btn sm" data-e="${s0 + i}">Ubah</button> <button class="btn sm" data-x="${s0 + i}">Hapus</button></td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}" style="text-align:center;padding:26px" class="muted">${all.length ? 'Tidak ada data yang cocok dengan filter.' : 'Belum ada data.'}</td></tr>`}</tbody></table></div>
+      ${pg ? `<div class="pg"><small>Menampilkan ${a.length ? s0 + 1 : 0}–${Math.min(s0 + per, a.length)} dari ${a.length} data</small><span>Per halaman <select id="aper" class="sm">${[10, 25, 50].map(n => `<option ${st.per === n ? 'selected' : ''}>${n}</option>`).join('')}</select> <button class="btn sm" id="ap" ${st.p <= 1 ? 'disabled' : ''}>‹</button> <b>${st.p}/${hal}</b> <button class="btn sm" id="an" ${st.p >= hal ? 'disabled' : ''}>›</button></span></div>` : ''}`;
+    if (pg) { $('#aper').onchange = e => { st.per = +e.target.value; st.p = 1; tabel(); }; $('#ap').onclick = () => { st.p--; tabel(); }; $('#an').onclick = () => { st.p++; tabel(); }; }
+  };
+  tabel(); $('#atambah').onclick = () => fAdm(c, null);
+  if (pg) { let tm; $('#aq').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { st.q = e.target.value; st.p = 1; tabel(); }, 220); }; if ($('#fa')) $('#fa').onchange = e => { st.a = e.target.value; st.p = 1; tabel(); }; if ($('#fb')) $('#fb').onchange = e => { st.b = e.target.value; st.p = 1; tabel(); }; }
+  if ($('#abagi')) $('#abagi').onclick = async () => { if (await konfirmasi('Semua usulan aktif yang belum punya penanggung jawab dibagikan merata (beban terkecil dulu) ke user berwilayah AUTO.', { judul: 'Bagikan usulan sekarang?', ya: 'Ya, bagikan' })) { const r = await call('adm.bagi', {}); if (r) { const x = Object.keys(r.data.per).map(k => k + ': ' + r.data.per[k]).join(' · '); if (x) toast(x); } } };
   $('#view').onclick = async e => { const b = e.target.closest('button[data-e],button[data-x]'); if (!b) return;
-    if (b.dataset.e !== undefined) return fAdm(c, rows[+b.dataset.e]);
-    const x = rows[+b.dataset.x]; if (confirm('Hapus data ini?') && await call('adm.del', { t: cfg.t, key: x[k] })) { await refreshOpsi(); vAdm(c); } };
+    if (b.dataset.e !== undefined) return fAdm(c, cur[+b.dataset.e]);
+    const x = cur[+b.dataset.x]; if (await konfirmasi('Data yang dihapus tidak dapat dikembalikan.', { judul: 'Hapus data ini?', bahaya: 1, ya: 'Ya, hapus' }) && await call('adm.del', { t: cfg.t, key: x[k] })) { await refreshOpsi(); vAdm(c); } };
   if (c === 'periode') kuota();
 }
-function paramUI(lay, val) {
-  const v = String(val || '').split('|'), sel = (id, a, x, ph) => `<select id="${id}"><option value="">${ph}</option>${a.map(y => `<option ${y === x ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select>`;
-  if (lay === 'KP') return `<div class="row2">${sel('pp1', S.opsi.jenis, v[0], '— semua Jenis KP —')}${sel('pp2', S.opsi.gol, v[1], '— semua Golongan Baru —')}</div>`;
-  if (lay === 'Gelar') return `<div class="row2">${sel('pp1', S.opsi.jabatan, v[0], '— semua Jabatan —')}${sel('pp2', S.opsi.univ, v[1], '— semua Universitas —')}</div>`;
+function paramUI(lay, val) {                                // satu dokumen boleh berlaku untuk BANYAK Jenis KP / Golongan Baru sekaligus (kosong = semua)
+  const v = String(val || '').split('|'), s1 = (v[0] || '').split(';').filter(Boolean), s2 = (v[1] || '').split(';').filter(Boolean);
+  const grp = (id, judul, arr, sel) => `<div class="chk"><b>${judul}</b> <small class="muted">— boleh pilih lebih dari satu; kosong = semua</small><div class="chips">${arr.map(x => `<label class="chip"><input type="checkbox" data-pp="${id}" value="${esc(x)}" ${sel.indexOf(x) >= 0 ? 'checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div></div>`;
+  if (lay === 'KP') return grp('1', 'Jenis Kenaikan Pangkat', S.opsi.jenis, s1) + grp('2', 'Golongan Baru', S.opsi.gol, s2);
+  if (lay === 'Gelar') return grp('1', 'Jabatan', S.opsi.jabatan, s1) + grp('2', 'Universitas', S.opsi.univ, s2);
   return '<small>PMK tidak memakai parameter: dokumen berlaku untuk semua usulan.</small>';
 }
+const toDt = (s, fin) => { const m = /^(\d{2})-(\d{2})-(\d{4})(?: (\d{2}):(\d{2}))?$/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}T${m[4] || (fin ? '23' : '00')}:${m[5] || (fin ? '59' : '00')}` : ''; };
+const fromDt = s => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}` : ''; };
 function fAdm(c, row) {
   const cfg = AC[c], baru = !row, v = row || {};
-  const field = f => { const id = 'a_' + f.k, val = esc(v[f.k] || (f.k === 'aktif' ? 'YA' : f.k === 'mode' ? 'Modal' : f.k === 'role' && c === 'menu' ? '*' : ''));
-    if (f.sp) return `<label>${f.l}<div id="ppw">${paramUI(v.layanan || 'KP', v.param)}</div></label>`;
-    if (f.o) return `<label>${f.l}<select id="${id}">${f.o.map(o => `<option ${(v[f.k] || (f.k === 'aktif' ? 'YA' : f.k === 'mode' ? 'Modal' : '')) === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
+  const field = f => { const id = 'a_' + f.k, dv = v[f.k] || (f.k === 'aktif' ? 'YA' : f.k === 'mode' ? 'Modal' : f.k === 'role' && c === 'menu' ? '*' : ''), val = esc(dv);
+    if (f.sp) return `<div style="margin-bottom:12px"><div style="font-weight:500;margin-bottom:4px">${f.l}</div><div id="ppw">${paramUI(v.layanan || 'KP', v.param)}</div></div>`;
+    if (f.dt) return `<label>${f.l}<input type="datetime-local" id="${id}" value="${toDt(v[f.k], f.k === 'batas')}"></label>`;
+    if (f.o) return `<label>${f.l}<select id="${id}">${f.o.map(o => `<option ${dv === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
     if (f.op) return `<label>${f.l}<select id="${id}"><option value="">—</option>${S.opsi.pd.map(o => `<option ${v.pd === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     return `<label>${f.l}<input id="${id}" ${f.pw ? 'type="password" autocomplete="new-password"' : ''} value="${f.pw ? '' : val}" ${(f.ro || (f.kro && !baru)) ? 'disabled' : ''} placeholder="${f.ph || ''}"></label>`; };
   modal(`<div class="mh"><h3>${baru ? 'Tambah' : 'Ubah'} · ${cfg.j}</h3><button class="ico" onclick="tutup()">✕</button></div>${cfg.f.map(field).join('')}<div class="mf"><button class="btn" onclick="tutup()">Batal</button><button class="btn pri" id="asimpan">Simpan</button></div>`);
+  document.querySelectorAll('#mbox input[type=datetime-local]').forEach(i => i.addEventListener('click', () => { try { i.showPicker(); } catch (e) { } }));   // kalender + jam muncul saat diklik
   if (c === 'syarat') $('#a_layanan').onchange = e => { $('#ppw').innerHTML = paramUI(e.target.value, ''); };
   $('#asimpan').onclick = async () => {
-    const o = {}; cfg.f.forEach(f => { const el = $('#a_' + f.k); if (el) o[f.k] = el.value; }); if (!baru) cfg.f.filter(f => f.ro || f.kro).forEach(f => o[f.k] = v[f.k]);
-    if (c === 'syarat') { const a = ($('#pp1') || {}).value || '', b = ($('#pp2') || {}).value || ''; if ((a && !b) || (!a && b)) return toast('Isi kedua parameter atau kosongkan keduanya.', true); o.param = a && b ? a + '|' + b : ''; o.id = v.id || ''; }
+    const o = {}; cfg.f.forEach(f => { const el = $('#a_' + f.k); if (el) o[f.k] = f.dt ? fromDt(el.value) : el.value; }); if (!baru) cfg.f.filter(f => f.ro || f.kro).forEach(f => o[f.k] = v[f.k]);
+    if (c === 'syarat') { const g = n => [...document.querySelectorAll('[data-pp="' + n + '"]:checked')].map(x => x.value); o.param = g('1').length || g('2').length ? g('1').join(';') + '|' + g('2').join(';') : ''; o.id = v.id || ''; }
     if (c === 'menu') o.id = v.id || '';
     if (await call('adm.save', { t: cfg.t, baru, row: o })) { tutup(); await refreshOpsi(); vAdm(c); }
   };
@@ -57,7 +76,7 @@ function kuota() {
   $('#kbs').onclick = async () => { if (await call('adm.set', { batas: $('#kb').value })) await refreshOpsi(); };
   $('#rc').onclick = async () => { const r = await call('adm.cari', { nip: $('#rn').value }); if (!r) return $('#rh').innerHTML = '';
     $('#rh').innerHTML = r.data.rows.map(x => `<div class="doc"><div><b>${esc(x.nama)}</b> · ${esc(x.periode)}<br><small>${esc(x.pd)} · ${badge(x.status)} · Perbaikan ${esc(x.jml_perbaikan || 0)}/${r.data.maks}</small></div><button class="btn sm" data-r="${x.id}">Reset Kuota</button></div>`).join('');
-    $('#rh').onclick = async e => { const b = e.target.closest('[data-r]'); if (b && confirm('Reset kuota perbaikan usulan ini?') && await call('adm.reset', { id: b.dataset.r })) $('#rc').click(); }; };
+    $('#rh').onclick = async e => { const b = e.target.closest('[data-r]'); if (b && await konfirmasi('Hitungan perbaikan dokumen usulan ini kembali ke 0.', { judul: 'Reset kuota perbaikan?', ya: 'Ya, reset' }) && await call('adm.reset', { id: b.dataset.r })) $('#rc').click(); }; };
 }
 function bukaMenu(i) {
   const m = S.opsi.menu[i]; if (!m) return;
@@ -83,5 +102,5 @@ function hakForm(un, d) {
   $('#hs').onclick = async () => { const menu = [...document.querySelectorAll('[data-m]:checked')].map(x => x.dataset.m), tombol = { KP: [], PMK: [], Gelar: [] };
     document.querySelectorAll('[data-t]:checked').forEach(x => { const [n, k] = x.dataset.t.split('|'); tombol[n].push(k); });
     if (await call('hak.save', { username: un, menu, tombol })) { const g = await call('hak.get', { username: un }); if (g) hakForm(un, g.data); } };
-  $('#hr').onclick = async () => { if (confirm('Kembalikan ke default peran?') && await call('hak.reset', { username: un })) { const g = await call('hak.get', { username: un }); if (g) hakForm(un, g.data); } };
+  $('#hr').onclick = async () => { if (await konfirmasi('Pengaturan khusus user ini dihapus dan hak akses mengikuti default peran.', { judul: 'Kembalikan ke default?', ya: 'Ya, kembalikan' }) && await call('hak.reset', { username: un })) { const g = await call('hak.get', { username: un }); if (g) hakForm(un, g.data); } };
 }

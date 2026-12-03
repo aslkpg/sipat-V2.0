@@ -10,44 +10,45 @@ const can = (n, t) => S.me.role === 'Admin' || (((S.opsi && S.opsi.akses) || { t
 const awal = () => ['dash', 'KP', 'PMK', 'Gelar'].filter(k => S.me.role === 'Admin' || S.opsi.akses.menu.indexOf(k) >= 0)[0] || 'profil';
 const badge = st => `<span class="b s${KLS[st] ?? 0}">${esc(S.me.role === 'User' ? (LBL_USER[st] || st) : st)}</span>`;
 
-function toast(m, e) { const t = document.createElement('div'); t.className = 't' + (e ? ' e' : ''); t.textContent = m; $('#toast').appendChild(t); setTimeout(() => t.remove(), 3500); }
+function toast(m, e) { const t = document.createElement('div'); t.className = 'sw ' + (e ? 'e' : 'ok'); t.setAttribute('role', 'status'); t.innerHTML = `<span class="swi">${e ? '✕' : '✓'}</span><span>${esc(m)}</span>`; $('#toast').appendChild(t); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, 3200); }
 function modal(h) { $('#mbox').innerHTML = h; $('#modal').hidden = false; }
 function tutup() { $('#modal').hidden = true; $('#mbox').innerHTML = ''; }
-async function call(a, d, okMsg) { try { const r = await api(a, d); if (!r.success) { toast(r.message || 'Terjadi kesalahan.', true); return null; } if (okMsg || r.message) toast(r.message || okMsg); return r; } catch (e) { toast(e.message || 'Gagal terhubung ke server.', true); setSync(false); return null; } }
+async function call(a, d, okMsg) { if (!LEER.test(a)) { CACHE = {}; CSTR = {}; } try { const r = await api(a, d); if (!r.success) { toast(r.message || 'Terjadi kesalahan.', true); return null; } if (okMsg || r.message) toast(r.message || okMsg); return r; } catch (e) { toast(e.message || 'Gagal terhubung ke server.', true); setSync(false); return null; } }
 function setSync(on) { const p = $('#sync'); p.classList.toggle('off', !on); p.lastChild.textContent = on ? 'Terhubung · sinkron otomatis' : 'Menyambung ulang…'; }
 
 // ---------- Login & boot ----------
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault(); const b = $('#lbtn'); b.disabled = true; b.textContent = 'Memeriksa…'; $('#lerr').hidden = true;
-  try { const r = await api('auth.login', { username: $('#lu').value, password: $('#lp').value }); if (r.success) { Sesi.t = r.data.token; S.me = r.data.me; mulai(); } else { $('#lerr').textContent = r.message; $('#lerr').hidden = false; } }
+  try { const r = await api('auth.login', { username: $('#lu').value, password: $('#lp').value }); if (r.success) { Sesi.t = r.data.token; await boot(); } else { $('#lerr').textContent = r.message; $('#lerr').hidden = false; } }
   catch (x) { $('#lerr').textContent = x.message; $('#lerr').hidden = false; }
   b.disabled = false; b.textContent = 'Masuk';
 });
 async function boot() {
   document.documentElement.dataset.theme = localStorage.getItem('sipat_theme') || 'light';
   if (!Sesi.t) { $('#login').hidden = false; return; }
-  const r = await call('auth.me'); if (r) { S.me = r.data; mulai(); } else { Sesi.t = ''; $('#login').hidden = false; }
+  const r = await call('boot'); if (r) { S.me = r.data.me; S.opsi = r.data.opsi; if (r.data.dash) { CACHE['dash{}'] = r.data.dash; CSTR['dash{}'] = JSON.stringify(r.data.dash); } mulai(); } else { Sesi.t = ''; $('#login').hidden = false; }
 }
 async function mulai() {
   $('#login').hidden = true; $('#app').hidden = false; $('#wn').textContent = S.me.nama; $('#wr').textContent = S.me.role + (S.me.pd ? ' · ' + S.me.pd : '');
-  const o = await call('opsi'); S.opsi = o ? o.data : { pd: [], gol: [], jenis: [], jabatan: [], univ: [], periode: {} }; S.opsi.akses = S.opsi.akses || { menu: ['dash', 'KP', 'PMK', 'Gelar'], tombol: {} };
+  if (!S.opsi) { const o = await call('opsi'); S.opsi = o ? o.data : { pd: [], gol: [], jenis: [], jabatan: [], univ: [], periode: {} }; } S.opsi.akses = S.opsi.akses || { menu: ['dash', 'KP', 'PMK', 'Gelar'], tombol: {} };
   $('#side').innerHTML = `<div class="brand"><span class="logo">S</span><div><b>SiPAT</b><small style="color:#fff9">Layanan Kepegawaian</small></div></div><nav>
     ${[['dash', 'Dashboard'], ['KP', 'Kenaikan Pangkat'], ['PMK', 'PMK'], ['Gelar', 'Pencantuman Gelar']].filter(x => S.me.role === 'Admin' || S.opsi.akses.menu.indexOf(x[0]) >= 0).map(x => `<a data-r="${x[0]}">${x[1]}</a>`).join('')}${S.me.role === 'Admin' ? '<div class="navlbl">Pengaturan</div>' + [['pd', 'Master PD'], ['gol', 'Master Golongan'], ['periode', 'Batas Waktu & Kuota'], ['syarat', 'Persyaratan Dokumen'], ['user', 'Manajemen User'], ['hak', 'Matriks Hak Akses'], ['menu', 'Menu Dinamis'], ['migrasi', 'Migrasi Data']].map(x => `<a data-r="adm_${x[0]}">${x[1]}</a>`).join('') : ''}${S.opsi.menu && S.opsi.menu.length ? '<div class="navlbl">Lainnya</div>' + S.opsi.menu.map((m, i) => `<a data-m="${i}">${esc(m.nama)} ↗</a>`).join('') : ''}<a data-r="profil">Profil</a></nav>
     <div class="out"><a id="logout">Keluar</a></div>`;
   $('#side').onclick = e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.m !== undefined) return bukaMenu(+a.dataset.m); if (a.id === 'logout') { Sesi.t = ''; location.reload(); return; } location.hash = a.dataset.r; document.body.classList.remove('nav'); };
   if (S.me.wajibGanti) toast('Demi keamanan, segera ganti password awal di menu Profil.', true);
-  rute();
+  rute(); prefetchAll(); sinkron();   // pembanding versi data terbentuk segera setelah masuk
 }
 window.addEventListener('hashchange', () => { if (S.me) { S.q = S.status = S.jenis = ''; S.page = 1; rute(); } });
 function rute() {
-  S.rt = location.hash.slice(1) || awal(); document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
+  S.seq = (S.seq || 0) + 1; S.rt = location.hash.slice(1) || awal(); document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
   $('#title').textContent = S.rt === 'dash' ? 'Dashboard' : S.rt === 'profil' ? 'Profil' : S.rt.indexOf('adm_') === 0 ? (AC[S.rt.slice(4)] || {}).j : NAMA[S.rt];
   $('#view').innerHTML = '<div class="skel"></div>'; (S.rt.indexOf('adm_') === 0 ? () => vAdm(S.rt.slice(4)) : ({ dash: vDash, profil: vProfil }[S.rt] || vList))();
 }
 
 // ---------- Dashboard ----------
-async function vDash() {
-  const r = await call('dash'); if (!r) return; const d = r.data, p = d.periode || {};
+async function vDash() { const q = S.seq; await swr('dash', {}, d => { if (q === S.seq) drawDash(d); }); }
+function drawDash(d) {
+  const p = d.periode || {};
   const ban = S.me.role === 'User' ? `<div class="banner"><b>Usulan Kenaikan Pangkat${p.terbuka ? ' · ' + esc(p.nama) : ''}</b><br><small>${p.terbuka ? 'Usulan sedang dibuka hingga ' + esc(p.batas) : 'Periode usulan belum dibuka.'}</small></div>`
     : `<div class="banner"><b>Selamat Datang, ${esc(S.me.nama)}</b><br><small>Ringkasan status usulan layanan kepegawaian (KP, PMK, dan PG).</small></div>`;
   const kartu = Object.keys(NAMA).map(n => { const c = d.layanan[n]; return `<div class="card"><b>${NAMA[n]}</b><div class="kpi">${c.total}</div><small>Total Usulan</small>
@@ -62,8 +63,9 @@ async function vDash() {
 }
 
 // ---------- Daftar usulan ----------
-async function vList() {
-  const n = S.rt, r = await call('list', { layanan: n, q: S.q, status: S.status, jenis: S.jenis, page: S.page }); if (!r) return; const d = r.data, p = d.periode;
+async function vList() { const q = S.seq, n = S.rt; await swr('list', { layanan: n, q: S.q, status: S.status, jenis: S.jenis, page: S.page }, d => { if (q === S.seq && n === S.rt) drawList(n, d); }); }
+function drawList(n, d) {
+  const p = d.periode;
   const bisaTambah = can(n, 'tambah') && (n !== 'KP' || (p && p.terbuka));
   const jenis = n === 'KP' ? `<select id="fj"><option value="">Jenis KP: Semua</option>${S.opsi.jenis.map(j => `<option ${S.jenis === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>` : '';
   const stat = S.me.role !== 'User' ? `<select id="fs"><option value="">Status: Semua</option>${['Usulan Baru', 'Peremajaan', 'Profil PNS Telah Diperbaharui', 'Usul', 'Perbaikan Dokumen', 'Perbaikan', 'Batal Usul', 'ACC'].map(s => `<option ${S.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>` : '';
@@ -78,7 +80,7 @@ async function vList() {
     if (can(n, 'hapus')) a.push(`<button class="btn sm" data-a="del" data-id="${r.id}">Hapus</button>`);
     return a.join(' '); };
   const baris = d.rows.map(r => `<tr class="${S.ids[r.id] === undefined && Object.keys(S.ids).length ? 'baru' : ''}"><td>${esc(r.tanggal_usul)}</td><td>${esc(r.pd)}</td><td><b>${esc(r.nama)}</b><br><span class="nip">${esc(r.nip)}</span></td>${kol.map(k => `<td>${sel(r, k) || '-'}</td>`).join('')}<td>${esc(r.tgl_verif || '-')}</td>
-    <td>${badge(r.status)}${r.alasan ? `<span class="alasan">${esc(r.alasan)}</span>` : ''}${r.kunci_oleh ? `<span class="alasan">🔒 ${esc(r.kunci_oleh)}</span>` : ''}</td><td style="white-space:nowrap">${aksi(r)}</td></tr>`).join('');
+    <td>${badge(r.status)}${r.alasan ? `<span class="alasan">${esc(r.alasan)}</span>` : ''}${r.kunci_oleh ? `<span class="alasan">🔒 ${esc(r.kunci_oleh)}</span>` : ''}${r.pj && r.status !== 'Draft' ? `<span class="alasan">PJ: ${esc(r.pj)}</span>` : ''}</td><td style="white-space:nowrap">${aksi(r)}</td></tr>`).join('');
   d.rows.forEach(r => S.ids[r.id] = 1);
   const hal = Math.max(1, Math.ceil(d.total / d.per));
   $('#view').innerHTML = `<div class="tools"><input id="fq" placeholder="Cari Nama atau NIP…" value="${esc(S.q)}">${jenis}${stat}<button class="btn" id="xlsx">Export Excel</button><button class="btn" id="pdf">Export PDF</button><span style="flex:1"></span>
@@ -154,8 +156,8 @@ async function mLog(n, id) {
   const r = await call('log.get', { layanan: n, id }); if (!r) return;
   modal(`<div class="mh"><h3>Log Aktivitas · ${esc(r.data.nama)}</h3><button class="ico" onclick="tutup()">✕</button></div>${r.data.rows.map(x => `<div class="doc" style="align-items:flex-start"><div><small>${esc(x.waktu)}</small><br><b>${esc(x.keterangan || x.aksi)}</b><br><small>Oleh: ${esc(x.pelaku)}</small></div>${badge(x.aksi)}</div>`).join('') || '<div class="note">Belum ada catatan.</div>'}<div class="mf"><button class="btn" onclick="tutup()">Tutup</button></div>`);
 }
-async function hapusU(n, id) { if (confirm('Hapus usulan ini secara permanen? Berkas di Drive tidak ikut terhapus.') && await call('hapus', { layanan: n, id })) vList(); }
-async function paksa(n, id) { if (confirm('Buka paksa kunci verifikasi usulan ini?') && await call('v.force', { layanan: n, id })) vList(); }
+async function hapusU(n, id) { if (await konfirmasi('Usulan dihapus permanen. Berkas di Drive tidak ikut terhapus.', { judul: 'Hapus usulan?', bahaya: 1, ya: 'Ya, hapus' }) && await call('hapus', { layanan: n, id })) vList(); }
+async function paksa(n, id) { if (await konfirmasi('Kunci verifikasi dibuka sehingga verifikator lain dapat memeriksa usulan ini.', { judul: 'Buka paksa kunci?', ya: 'Ya, buka paksa' }) && await call('v.force', { layanan: n, id })) vList(); }
 
 // ---------- Profil ----------
 function vProfil() {
@@ -166,13 +168,9 @@ function vProfil() {
 }
 
 // ---------- Sinkronisasi pintar (15 dtk aktif · 60 dtk diam · berhenti saat tab tersembunyi) ----------
-setInterval(async () => {
-  if (!S.me || document.visibilityState !== 'visible' || !$('#modal').hidden) return;
-  if (++S.idle * 5 < (Date.now() - (S.act || 0) > 60000 ? 60 : 15)) return; S.idle = 0;
-  try { const r = await api('sync'); setSync(true); if (r.success && S.ver && r.data.ver !== S.ver && !document.activeElement.matches('input,textarea,select')) { (S.rt.indexOf('adm_') === 0 ? () => 0 : ({ dash: vDash, profil: () => 0 }[S.rt] || vList))(); }
-    if (r.success) S.ver = r.data.ver; } catch (e) { setSync(false); }
-}, 5000);
+// (sinkron realtime kini di js/turbo.js)
 ['click', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, () => S.act = Date.now(), { passive: true }));
+$('#eye').onclick = () => { const i = $('#lp'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; $('#eyeOn').hidden = on; $('#eyeOff').hidden = !on; $('#eye').setAttribute('aria-pressed', on); $('#eye').setAttribute('aria-label', on ? 'Sembunyikan password' : 'Tampilkan password'); };
 $('#burger').onclick = () => document.body.classList.toggle('nav'); $('#scrim2').onclick = () => document.body.classList.remove('nav');
 $('#theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('sipat_theme', t); };
 $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') tutup(); });
