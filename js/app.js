@@ -36,20 +36,28 @@ async function mulai() {
     <div class="out"><a id="logout">Keluar</a></div>`;
   $('#side').onclick = e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.m !== undefined) return bukaMenu(+a.dataset.m); if (a.id === 'logout') { Sesi.t = ''; location.reload(); return; } location.hash = a.dataset.r; document.body.classList.remove('nav'); };
   if (S.me.wajibGanti) toast('Demi keamanan, segera ganti password awal di menu Profil.', true);
-  rute(); prefetchAll(); sinkron();   // pembanding versi data terbentuk segera setelah masuk
+  rute(); if (!S.me.wajibGanti) prefetchAll(); sinkron();   // pembanding versi data terbentuk segera setelah masuk
 }
 window.addEventListener('hashchange', () => { if (S.me) { S.q = S.status = S.jenis = ''; S.page = 1; rute(); } });
 function rute() {
-  S.seq = (S.seq || 0) + 1; S.rt = location.hash.slice(1) || awal(); document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
+  S.seq = (S.seq || 0) + 1; S.rt = location.hash.slice(1) || awal(); if (S.me.wajibGanti && S.rt !== 'profil') { location.hash = 'profil'; return; } document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
   $('#title').textContent = S.rt === 'dash' ? 'Dashboard' : S.rt === 'profil' ? 'Profil' : S.rt.indexOf('adm_') === 0 ? (AC[S.rt.slice(4)] || {}).j : NAMA[S.rt];
   $('#view').innerHTML = '<div class="skel"></div>'; (S.rt.indexOf('adm_') === 0 ? () => vAdm(S.rt.slice(4)) : ({ dash: vDash, profil: vProfil }[S.rt] || vList))();
 }
 
 // ---------- Dashboard ----------
 async function vDash() { const q = S.seq; await swr('dash', {}, d => { if (q === S.seq) drawDash(d); }); }
+function bannerPeriode(p) {
+  const hr = ms => { const h = Math.ceil(ms / 36e5); return h >= 24 ? Math.ceil(h / 24) + ' hari' : h < 1 ? 'kurang dari 1 jam' : h + ' jam'; };
+  let ket, pct = 0, jdl = 'Usulan Kenaikan Pangkat';
+  if (p.terbuka) { jdl += ' · ' + p.nama; ket = 'Usulan sedang dibuka dan akan berakhir dalam <b>' + hr(p.sisaMs) + '</b> (batas ' + esc(p.batas) + ')'; pct = Math.max(0, Math.min(100, Math.round((1 - p.sisaMs / p.totalMs) * 100))); }
+  else if (p.berikut) { jdl += ' · ' + p.berikut.nama; ket = 'Usulan dapat dimulai dalam <b>' + hr(p.berikut.ms) + '</b> lagi (mulai ' + esc(p.berikut.mulai) + ')'; }
+  else ket = 'Belum ada periode usulan yang dijadwalkan.';
+  return `<div class="banner"><b>${esc(jdl)}</b><br><small>${ket}</small><div class="bar" style="background:rgba(255,255,255,.25);margin:10px 0 0"><i style="width:${pct}%;background:#fff"></i></div></div>`;
+}
 function drawDash(d) {
   const p = d.periode || {};
-  const ban = S.me.role === 'User' ? `<div class="banner"><b>Usulan Kenaikan Pangkat${p.terbuka ? ' · ' + esc(p.nama) : ''}</b><br><small>${p.terbuka ? 'Usulan sedang dibuka hingga ' + esc(p.batas) : 'Periode usulan belum dibuka.'}</small></div>`
+  const ban = S.me.role === 'User' ? bannerPeriode(p)
     : `<div class="banner"><b>Selamat Datang, ${esc(S.me.nama)}</b><br><small>Ringkasan status usulan layanan kepegawaian (KP, PMK, dan PG).</small></div>`;
   const kartu = Object.keys(NAMA).map(n => { const c = d.layanan[n]; return `<div class="card"><b>${NAMA[n]}</b><div class="kpi">${c.total}</div><small>Total Usulan</small>
     <div class="stats"><span class="b s4">ACC ${c.acc}</span><span class="b s2">Perbaikan ${c.perbaikan}</span><span class="b s3">Batal Usul ${c.batal}</span></div><div>Belum Diverifikasi: <span class="b ${c.belum ? 's1' : 's0'}">${c.belum}</span></div></div>`; }).join('');
@@ -119,7 +127,7 @@ async function mDocs(n, id) {
   const r = await call('docs', { layanan: n, id }); if (!r) return; const row = r.data.row, docs = r.data.docs, rev = row.status === 'Perbaikan Dokumen';
   const wajib = docs.filter(d => d.sifat === 'Wajib'), ada = wajib.filter(d => d.ada).length;
   modal(`<div class="mh"><h3>${rev ? 'Perbaikan Dokumen' : 'Unggah Dokumen'} · ${esc(row.nama)}</h3><button class="ico" onclick="tutup()">✕</button></div>
-    ${rev && row.alasan ? `<div class="note warn"><b>Alasan verifikator:</b> ${esc(row.alasan)}</div>` : ''}<small>Format PDF, maksimal 1 MB per file · NIP ${esc(row.nip)}</small><div style="height:8px"></div>
+    ${rev && row.alasan ? `<div class="note warn"><b>Alasan verifikator:</b> ${esc(row.alasan)}</div>` : ''}${rev && n === 'KP' ? `<div class="stats"><span class="b s2">Perbaikan ke ${esc(row.jml_perbaikan || 0)} dari maks ${S.opsi.batas || 3}</span></div>` : ''}<small>Format PDF, maksimal 1 MB per file · NIP ${esc(row.nip)}</small><div style="height:8px"></div>
     ${docs.length ? docs.map((d, i) => `<div class="doc"><div><b>${esc(d.dokumen)}</b> <span class="b ${d.sifat === 'Wajib' ? 's1' : 's0'}">${d.sifat}</span><br><small id="st${i}">${d.ada ? '✓ ' + esc(d.file) : 'Belum diunggah'}</small></div><label class="btn sm" style="margin:0">Pilih PDF<input type="file" accept="application/pdf" hidden data-i="${i}"></label></div>`).join('') : '<div class="note">Belum ada persyaratan dokumen untuk usulan ini (Admin mengisinya di sheet Syarat_Dokumen).</div>'}
     <small id="cnt">${ada} dari ${wajib.length} dokumen wajib terunggah</small>
     <div class="mf">${row.status === 'Draft' ? '<button class="btn" id="bt">Batal Draft</button>' : '<button class="btn" onclick="tutup()">Tutup</button>'}<button class="btn pri" id="kirim" ${ada < wajib.length ? 'disabled' : ''}>${rev ? 'Kirim Perbaikan' : 'Kirim Usulan'}</button></div>`);
@@ -140,15 +148,15 @@ async function mVerif(n, id) {
   const r = await call('v.open', { layanan: n, id }); if (!r) return; const d = r.data, row = d.row, ro = d.readonly;
   modal(`<div class="mh"><h3>Verifikasi Usulan</h3><button class="ico" id="x">✕</button></div>
     <div class="note ${ro ? 'warn' : ''}">${ro ? '🔒 ' + esc(d.info) + ' (hanya lihat)' : '🔒 Anda sedang memverifikasi usulan ini · penanggung jawab: ' + esc(row.pj)}</div>
-    <div class="split"><div><b>Dokumen</b><div style="margin:8px 0">${d.docs.map((x, i) => `<button class="btn sm" data-d="${i}" ${x.ada ? '' : 'disabled'}>${esc(x.dokumen)}${x.sifat === 'Wajib' ? ' *' : ''}</button>`).join(' ') || '<small>Tidak ada persyaratan.</small>'}</div><iframe id="pdf" title="Pratinjau"></iframe></div>
+    <div class="split"><div><b>Dokumen</b><div style="margin:8px 0">${d.docs.map((x, i) => `<button class="btn sm" data-d="${i}" ${x.ada ? '' : 'disabled'}>${esc(x.dokumen)}${x.sifat === 'Wajib' ? ' *' : ''}</button>`).join(' ') || '<small>Tidak ada persyaratan.</small>'}</div><div class="stats"><button class="btn sm" id="dlone" disabled>⬇ Unduh dokumen ini</button><button class="btn sm" id="dlzip">⬇ Unduh Semua (ZIP)</button></div><iframe id="pdf" title="Pratinjau"></iframe></div>
     <div><div class="card" style="margin-bottom:12px"><b>${esc(row.nama)}</b><br><span class="nip">${esc(row.nip)}</span><br><small>${esc(row.pd)}${n === 'KP' ? ' · ' + esc(row.jenis) + ' · ' + esc(row.gol_lama) + ' → ' + esc(row.gol_baru) : ''}</small>
       ${n === 'KP' ? `<div class="stats"><span class="b s2">Perbaikan ke ${esc(row.jml_perbaikan || 0)} dari maks ${S.opsi.batas || 3}</span></div>` : ''}</div>
       <label>Status Verifikasi<select id="vs" ${ro ? 'disabled' : ''}>${['Peremajaan', 'Profil PNS Telah Diperbaharui', 'Usul', 'Perbaikan Dokumen', 'Batal Usul', 'ACC'].map(s => `<option ${row.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <label>Alasan / Catatan<textarea id="va" rows="4" ${ro ? 'disabled' : ''}>${esc(row.alasan)}</textarea></label>
       <div class="mf" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" id="vsv" ${ro ? 'disabled' : ''}>Simpan Verifikasi</button>${S.me.role === 'Admin' && ro && row.kunci_oleh ? '<button class="btn" id="vf">Buka Paksa</button>' : ''}</div></div></div>`);
-  $('#x').onclick = tutup;
+  $('#x').onclick = tutup; $('#dlone').onclick = () => S.curDoc && unduhBlob(S.curDoc.nama, new Blob([S.curDoc.by], { type: 'application/pdf' })); $('#dlzip').onclick = () => unduhZip(n, id, d.docs, row, $('#dlzip'));
   $('#mbox').onclick = async e => { const b = e.target.closest('[data-d]'); if (!b) return; const x = await call('doc.get', { layanan: n, id, dokumen: d.docs[+b.dataset.d].dokumen }); if (!x) return;
-    const by = Uint8Array.from(atob(x.data.b64), c => c.charCodeAt(0)); $('#pdf').src = URL.createObjectURL(new Blob([by], { type: 'application/pdf' })); };
+    const by = Uint8Array.from(atob(x.data.b64), c => c.charCodeAt(0)); $('#pdf').src = URL.createObjectURL(new Blob([by], { type: 'application/pdf' })); S.curDoc = { nama: x.data.nama, by }; $('#dlone').disabled = false; };
   if (!ro) $('#vsv').onclick = async () => { const x = await call('v.save', { layanan: n, id, status: $('#vs').value, alasan: $('#va').value }); if (x) { tutup(); vList(); } };
   if ($('#vf')) $('#vf').onclick = async () => { if (await call('v.force', { layanan: n, id })) { tutup(); vList(); } };
 }
@@ -161,10 +169,10 @@ async function paksa(n, id) { if (await konfirmasi('Kunci verifikasi dibuka sehi
 
 // ---------- Profil ----------
 function vProfil() {
-  $('#view').innerHTML = `<div class="card" style="max-width:520px"><b>Informasi Akun</b><p>${esc(S.me.nama)} · ${esc(S.me.role)}${S.me.pd ? '<br>' + esc(S.me.pd) : ''}<br><small>Username: ${esc(S.me.username)}</small></p><hr style="border:0;border-top:1px solid var(--bd)"><b>Ubah Password</b><div style="height:8px"></div>
+  $('#view').innerHTML = `${S.me.wajibGanti ? '<div class="note warn" style="max-width:520px"><b>Wajib:</b> ganti password awal Anda sebelum memakai aplikasi.</div>' : ''}<div class="card" style="max-width:520px"><b>Informasi Akun</b><p>${esc(S.me.nama)} · ${esc(S.me.role)}${S.me.pd ? '<br>' + esc(S.me.pd) : ''}<br><small>Username: ${esc(S.me.username)}</small></p><hr style="border:0;border-top:1px solid var(--bd)"><b>Ubah Password</b><div style="height:8px"></div>
     <label>Password Lama<input id="p0" type="password" autocomplete="current-password"></label><label>Password Baru (min. 8, huruf + angka)<input id="p1" type="password" autocomplete="new-password"></label><label>Konfirmasi<input id="p2" type="password" autocomplete="new-password"></label>
     <button class="btn pri" id="ps">Simpan Password</button></div>`;
-  $('#ps').onclick = async () => { if ($('#p1').value !== $('#p2').value) return toast('Konfirmasi password tidak sama.', true); if (await call('auth.pwd', { lama: $('#p0').value, baru: $('#p1').value })) { S.me.wajibGanti = false; ['p0', 'p1', 'p2'].forEach(i => $('#' + i).value = ''); } };
+  $('#ps').onclick = async () => { if ($('#p1').value !== $('#p2').value) return toast('Konfirmasi password tidak sama.', true); const r = await call('auth.pwd', { lama: $('#p0').value, baru: $('#p1').value }); if (r) { if (r.data.token) Sesi.t = r.data.token; const wajib = S.me.wajibGanti; S.me.wajibGanti = false; ['p0', 'p1', 'p2'].forEach(i => $('#' + i).value = ''); if (wajib) { location.hash = awal(); prefetchAll(); } } };
 }
 
 // ---------- Sinkronisasi pintar (15 dtk aktif · 60 dtk diam · berhenti saat tab tersembunyi) ----------
