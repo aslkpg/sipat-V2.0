@@ -45,9 +45,12 @@ git push -u origin main
 - Jangan membagikan spreadsheet database dan jangan menambah editor proyek Apps Script sembarangan.
 - Berkas dokumen tidak dibagikan publik; dibuka lewat API setelah login.
 
+<<<<<<< HEAD
 ## E0000. Kelengkapan PRD (v1.2)
 **Hitung mundur periode** di dashboard operator PD (“dapat dimulai dalam N hari lagi” / “berakhir dalam N hari” + bilah kemajuan) · **Unduh per dokumen dan Unduh Semua (ZIP)** di modal verifikasi (ZIP disusun di browser, tanpa library) · **batas masa edit KP**: operator PD tidak dapat mengunggah/mengirim perbaikan setelah periode usulannya berakhir (Admin tidak dibatasi) · **wajib ganti password saat login pertama** dipaksa oleh server (semua aksi ditolak dengan kode GANTI sampai sandi diganti; akun baru, hasil migrasi, dan admin awal) · penghitung “Perbaikan ke N dari maks M” juga tampil di modal Edit operator.
 
+=======
+>>>>>>> 751e795dd8a8e45bf4cdc3b6cd55fa5391fa5832
 ## E000. Email pemberitahuan status (opsional)
 Menu **Batas Waktu & Kuota** → kartu **Notifikasi Email ke Operator PD**: centang aktifkan, isi alamat aplikasi, **Simpan**, lalu **Kirim Email Uji ke Saya**. Isi kolom **Email** pada akun User di Manajemen User. Email dikirim saat status menjadi **Perbaikan Dokumen, Batal Usul, atau ACC** ke semua akun User aktif di PD usulan itu yang punya email (berisi nama, status, catatan verifikator, tautan). **Dimatikan secara default.** Kegagalan kirim tidak menggagalkan penyimpanan verifikasi. **Saat memperbarui:** ganti `appsscript.json` (izin baru `script.send_mail`), jalankan `setupAppEnvironment` sekali lagi (menambah kolom `email` pada sheet Users lama) dan setujui izin, lalu buat versi deploy baru. Kuota harian Gmail: ±100 email/hari (akun biasa) atau ±1.500 (Workspace).
 
@@ -73,4 +76,8 @@ Pilih user Verifikator/User → centang **Menu** (Dashboard, KP, PMK, Gelar) dan
 
 ## G. Sudah ada · Belum ada
 **Sudah:** login & peran · dashboard · daftar KP/PMK/PG · tambah usulan 2 langkah (cegah NIP ganda) · unggah PDF ≤ 1 MB · perbaikan dokumen · verifikasi (kunci, penanggung jawab, kuota, Buka Paksa) · menu Admin (Master, Periode & kuota, Persyaratan Dokumen, User, Menu Dinamis) · Migrasi Data · ekspor Excel (.xlsx) & PDF · Matriks Hak Akses per tombol, Log Aktivitas, Hapus usulan · **pembersihan Draft otomatis (>24 jam) & grafik tren per bulan** (mengikuti filter, semua baris sesuai hak akses) · sinkron otomatis · mode gelap · PWA.
+<<<<<<< HEAD
 **Berikutnya:** tidak ada modul PRD yang tersisa. Disarankan menjalankan pemasangan sungguhan dan uji penerimaan per peran.
+=======
+**Berikutnya:** semua modul PRD tersedia. Disarankan menjalankan pemasangan sungguhan dan uji penerimaan per peran.
+>>>>>>> 751e795dd8a8e45bf4cdc3b6cd55fa5391fa5832

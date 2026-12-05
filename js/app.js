@@ -36,17 +36,26 @@ async function mulai() {
     <div class="out"><a id="logout">Keluar</a></div>`;
   $('#side').onclick = e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.m !== undefined) return bukaMenu(+a.dataset.m); if (a.id === 'logout') { Sesi.t = ''; location.reload(); return; } location.hash = a.dataset.r; document.body.classList.remove('nav'); };
   if (S.me.wajibGanti) toast('Demi keamanan, segera ganti password awal di menu Profil.', true);
+<<<<<<< HEAD
   rute(); if (!S.me.wajibGanti) prefetchAll(); sinkron();   // pembanding versi data terbentuk segera setelah masuk
 }
 window.addEventListener('hashchange', () => { if (S.me) { S.q = S.status = S.jenis = ''; S.page = 1; rute(); } });
 function rute() {
   S.seq = (S.seq || 0) + 1; S.rt = location.hash.slice(1) || awal(); if (S.me.wajibGanti && S.rt !== 'profil') { location.hash = 'profil'; return; } document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
+=======
+  rute(); prefetchAll(); sinkron();   // pembanding versi data terbentuk segera setelah masuk
+}
+window.addEventListener('hashchange', () => { if (S.me) { S.q = S.status = S.jenis = ''; S.page = 1; rute(); } });
+function rute() {
+  S.seq = (S.seq || 0) + 1; S.rt = location.hash.slice(1) || awal(); document.querySelectorAll('#side nav a').forEach(a => a.classList.toggle('on', a.dataset.r === S.rt));
+>>>>>>> 751e795dd8a8e45bf4cdc3b6cd55fa5391fa5832
   $('#title').textContent = S.rt === 'dash' ? 'Dashboard' : S.rt === 'profil' ? 'Profil' : S.rt.indexOf('adm_') === 0 ? (AC[S.rt.slice(4)] || {}).j : NAMA[S.rt];
   $('#view').innerHTML = '<div class="skel"></div>'; (S.rt.indexOf('adm_') === 0 ? () => vAdm(S.rt.slice(4)) : ({ dash: vDash, profil: vProfil }[S.rt] || vList))();
 }
 
 // ---------- Dashboard ----------
 async function vDash() { const q = S.seq; await swr('dash', {}, d => { if (q === S.seq) drawDash(d); }); }
+<<<<<<< HEAD
 function bannerPeriode(p) {
   const hr = ms => { const h = Math.ceil(ms / 36e5); return h >= 24 ? Math.ceil(h / 24) + ' hari' : h < 1 ? 'kurang dari 1 jam' : h + ' jam'; };
   let ket, pct = 0, jdl = 'Usulan Kenaikan Pangkat';
@@ -58,6 +67,11 @@ function bannerPeriode(p) {
 function drawDash(d) {
   const p = d.periode || {};
   const ban = S.me.role === 'User' ? bannerPeriode(p)
+=======
+function drawDash(d) {
+  const p = d.periode || {};
+  const ban = S.me.role === 'User' ? `<div class="banner"><b>Usulan Kenaikan Pangkat${p.terbuka ? ' · ' + esc(p.nama) : ''}</b><br><small>${p.terbuka ? 'Usulan sedang dibuka hingga ' + esc(p.batas) : 'Periode usulan belum dibuka.'}</small></div>`
+>>>>>>> 751e795dd8a8e45bf4cdc3b6cd55fa5391fa5832
     : `<div class="banner"><b>Selamat Datang, ${esc(S.me.nama)}</b><br><small>Ringkasan status usulan layanan kepegawaian (KP, PMK, dan PG).</small></div>`;
   const kartu = Object.keys(NAMA).map(n => { const c = d.layanan[n]; return `<div class="card"><b>${NAMA[n]}</b><div class="kpi">${c.total}</div><small>Total Usulan</small>
     <div class="stats"><span class="b s4">ACC ${c.acc}</span><span class="b s2">Perbaikan ${c.perbaikan}</span><span class="b s3">Batal Usul ${c.batal}</span></div><div>Belum Diverifikasi: <span class="b ${c.belum ? 's1' : 's0'}">${c.belum}</span></div></div>`; }).join('');
